@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
     private var alerts: AlertSoundScheduler?
+    private let settings = SettingsStore()
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity)
@@ -22,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alerts?.start()
         setupStatusItem()
 
-        controller?.onTurnOff = { [weak self] in self?.setNotchVisible(false) }
+        controller?.onOpenSettings = { [weak self] in self?.openSettings() }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -52,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let refresh = NSMenuItem(title: L10n.t("Refresh sekarang", "Refresh now"), action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
+
+        let settingsItem = NSMenuItem(title: L10n.t("Pengaturan…", "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
 
         let calendarAccess = NSMenuItem(title: L10n.t("Izin Kalender…", "Calendar Access…"), action: #selector(openCalendarPrivacy), keyEquivalent: "")
         calendarAccess.target = self
@@ -214,6 +221,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case 3: activity.postNotice(.workflowFailedSample)
         default: return
         }
+    }
+
+    /// A normal window: the notch panel is non-activating, so text fields can't take typing there.
+    @objc private func openSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = L10n.t("Pengaturan NotchPeek", "NotchPeek Settings")
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: SettingsView(store: settings, onTestNotice: { [weak self] in self?.activity.postNotice($0) }))
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func toggleNotch() {

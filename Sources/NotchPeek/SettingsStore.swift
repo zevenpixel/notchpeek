@@ -1,0 +1,149 @@
+import Foundation
+import CoreLocation
+import Security
+
+/// A place chosen for prayer times.
+struct SavedPlace: Equatable {
+    let city: String
+    let country: String
+    let latitude: Double
+    let longitude: Double
+    let timeZone: String
+}
+
+/// Minimal Keychain wrapper for one generic password per account (service = bundle id).
+enum Keychain {
+    private static let service = "id.web.nanio.notchpeek"
+
+    private static func query(_ account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func set(_ value: String, account: String) {
+        delete(account: account)
+        var q = query(account)
+        q[kSecValueData as String] = Data(value.utf8)
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func get(account: String) -> String? {
+        var q = query(account)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func delete(account: String) {
+        SecItemDelete(query(account) as CFDictionary)
+    }
+}
+
+/// User settings for the prayer-time and workflow tabs: location (UserDefaults) and GitHub token (Keychain).
+@MainActor
+final class SettingsStore: ObservableObject {
+    // UserDefaults keys. "prayer.city" is also read by the Prayer Time tab through @AppStorage.
+    nonisolated static let cityKey = "prayer.city"
+    // Whether the Prayer Time / Workflow tab is shown in the expanded notch (default on). Read through @AppStorage.
+    nonisolated static let prayerTabKey = "tab.prayer.enabled"
+    nonisolated static let workflowTabKey = "tab.workflow.enabled"
+    private static let countryKey = "prayer.country"
+    private static let latKey = "prayer.lat"
+    private static let lonKey = "prayer.lon"
+    private static let tzKey = "prayer.tz"
+    private static let loginKey = "github.login"
+    private static let tokenAccount = "github-token"
+
+    @Published private(set) var place: SavedPlace?
+    @Published private(set) var githubLogin: String?
+
+    private let defaults = UserDefaults.standard
+
+    init() {
+        if let city = defaults.string(forKey: Self.cityKey), defaults.object(forKey: Self.latKey) != nil {
+            place = SavedPlace(city: city,
+                               country: defaults.string(forKey: Self.countryKey) ?? "",
+                               latitude: defaults.double(forKey: Self.latKey),
+                               longitude: defaults.double(forKey: Self.lonKey),
+                               timeZone: defaults.string(forKey: Self.tzKey) ?? TimeZone.current.identifier)
+        }
+        // Only trust the stored login if the token is still in the Keychain.
+        if Keychain.get(account: Self.tokenAccount) != nil { githubLogin = defaults.string(forKey: Self.loginKey) }
+    }
+
+    /// The saved GitHub token, for the workflow service. Never log it.
+    var githubToken: String? { Keychain.get(account: Self.tokenAccount) }
+
+    // MARK: Location
+
+    /// Looks the city up and saves it. Returns an error message, or nil on success.
+    func saveCity(_ query: String) async -> String? {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return L10n.t("Isi nama kota dulu.", "Enter a city name first.") }
+        do {
+            let marks = try await CLGeocoder().geocodeAddressString(text)
+            guard let mark = marks.first, let coord = mark.location?.coordinate else {
+                return L10n.t("Kota tidak ditemukan.", "City not found.")
+            }
+            let found = SavedPlace(city: mark.locality ?? mark.name ?? text,
+                                   country: mark.country ?? "",
+                                   latitude: coord.latitude,
+                                   longitude: coord.longitude,
+                                   timeZone: mark.timeZone?.identifier ?? TimeZone.current.identifier)
+            defaults.set(found.city, forKey: Self.cityKey)
+            defaults.set(found.country, forKey: Self.countryKey)
+            defaults.set(found.latitude, forKey: Self.latKey)
+            defaults.set(found.longitude, forKey: Self.lonKey)
+            defaults.set(found.timeZone, forKey: Self.tzKey)
+            place = found
+            return nil
+        } catch let error as CLError where error.code == .geocodeFoundNoResult {
+            return L10n.t("Kota tidak ditemukan.", "City not found.")
+        } catch {
+            return L10n.t("Pencarian gagal (cek koneksi internet).", "Search failed (check your internet connection).")
+        }
+    }
+
+    // MARK: GitHub
+
+    /// Checks the token against GitHub and, if valid, stores it in the Keychain. Returns an error message, or nil on success.
+    func connectGitHub(token raw: String) async -> String? {
+        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else { return L10n.t("Tempel token dulu.", "Paste a token first.") }
+
+        var request = URLRequest(url: URL(string: "https://api.github.com/user")!)
+        request.timeoutInterval = 15
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        request.setValue("NotchPeek", forHTTPHeaderField: "User-Agent")
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else {
+                return status == 401
+                    ? L10n.t("Token ditolak GitHub (salah atau kedaluwarsa).", "GitHub rejected the token (wrong or expired).")
+                    : L10n.t("GitHub membalas status \(status).", "GitHub replied with status \(status).")
+            }
+            guard let login = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["login"] as? String else {
+                return L10n.t("Balasan GitHub tidak terbaca.", "Couldn't read GitHub's reply.")
+            }
+            Keychain.set(token, account: Self.tokenAccount)
+            defaults.set(login, forKey: Self.loginKey)
+            githubLogin = login
+            return nil
+        } catch {
+            return L10n.t("Tidak bisa menghubungi GitHub (cek koneksi internet).", "Couldn't reach GitHub (check your internet connection).")
+        }
+    }
+
+    func disconnectGitHub() {
+        Keychain.delete(account: Self.tokenAccount)
+        defaults.removeObject(forKey: Self.loginKey)
+        githubLogin = nil
+    }
+}

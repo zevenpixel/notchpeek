@@ -36,6 +36,12 @@ struct ClaudeSession: Identifiable, Equatable {
     }
 }
 
+/// The running auto-dismiss countdown of the current toast (for the countdown bar).
+struct ToastTimer: Equatable {
+    let end: Date
+    let duration: TimeInterval
+}
+
 struct ClaudeToast: Identifiable, Equatable {
     enum Kind { case done, waiting, notice }
     let id: String
@@ -46,7 +52,7 @@ struct ClaudeToast: Identifiable, Equatable {
 
     /// Height of the area below the physical notch (card + spacing), used for the window size.
     var contentHeight: CGFloat {
-        if notice != nil { return 124 }
+        if notice != nil { return 142 }
         return session.message.isEmpty ? 102 : 138
     }
 }
@@ -73,6 +79,8 @@ final class ClaudeActivityStore: ObservableObject {
     @Published private(set) var sessions: [ClaudeSession] = []
     @Published private(set) var toast: ClaudeToast?
     @Published private(set) var doneFlash: ClaudeSession?
+    /// nil while no auto-dismiss countdown is running (paused, or the toast stays until answered).
+    @Published private(set) var toastTimer: ToastTimer?
 
     static let folder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".claude/notchpeek-events", isDirectory: true)
@@ -87,6 +95,8 @@ final class ClaudeActivityStore: ObservableObject {
     private var lastSeen: [String: Date] = [:]
     private var firstScan = true
     private var hovering = false
+    /// The expanded notch hides toasts, so a notice must not run out its timer while the notch is open.
+    private var notchExpanded = false
     private var source: DispatchSourceFileSystemObject?
     private var timer: Timer?
     private var debounceTask: Task<Void, Never>?
@@ -265,9 +275,15 @@ final class ClaudeActivityStore: ObservableObject {
         armDismiss(after: toastLifetime)
     }
 
-    private func armDismiss(after seconds: TimeInterval) {
+    private func cancelDismiss() {
         dismissTask?.cancel()
-        guard let t = toast, t.kind != .waiting, !hovering else { return }
+        toastTimer = nil
+    }
+
+    private func armDismiss(after seconds: TimeInterval) {
+        cancelDismiss()
+        guard let t = toast, t.kind != .waiting, !hovering, !(t.kind == .notice && notchExpanded) else { return }
+        toastTimer = ToastTimer(end: Date().addingTimeInterval(seconds), duration: seconds)
         dismissTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             if !Task.isCancelled { self?.dismissToast() }
@@ -275,17 +291,24 @@ final class ClaudeActivityStore: ObservableObject {
     }
 
     func dismissToast() {
-        dismissTask?.cancel()
+        cancelDismiss()
         if let t = toast { pending.removeAll { $0.id == t.id } }
         toast = nil
         hovering = false
         showNext()
     }
 
+    /// Called when the notch expands or collapses. A notice only starts its countdown once it is actually visible.
+    func setNotchExpanded(_ expanded: Bool) {
+        notchExpanded = expanded
+        guard toast?.kind == .notice else { return }
+        if expanded { cancelDismiss() } else { armDismiss(after: toastLifetime) }
+    }
+
     /// The cursor over the toast holds off the automatic dismissal.
     func setToastHover(_ hovering: Bool) {
         self.hovering = hovering
-        if hovering { dismissTask?.cancel() } else { armDismiss(after: 3) }
+        if hovering { cancelDismiss() } else { armDismiss(after: 3) }
     }
 
     private func removeToast(forSession id: String) {
@@ -308,7 +331,7 @@ final class ClaudeActivityStore: ObservableObject {
 
     private func clearAll() {
         pending.removeAll()
-        dismissTask?.cancel()
+        cancelDismiss()
         flashTask?.cancel()
         toast = nil
         doneFlash = nil

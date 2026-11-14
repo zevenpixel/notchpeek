@@ -1084,8 +1084,17 @@ struct NotchView: View {
     @ObservedObject var reminders: ReminderStore
     @ObservedObject var activity: ClaudeActivityStore
     let geometry: NotchGeometry
-    var onTurnOff: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
     @State private var tab: NotchTab = .events
+    @AppStorage(SettingsStore.prayerTabKey) private var prayerTabOn = true
+    @AppStorage(SettingsStore.workflowTabKey) private var workflowTabOn = true
+
+    /// Tabs shown above the agenda area. Events & Reminders is always there; the others can be turned off in Settings.
+    private var tabs: [NotchTab] {
+        NotchTab.allCases.filter { $0 == .events || ($0 == .prayer && prayerTabOn) || ($0 == .workflow && workflowTabOn) }
+    }
+    /// The selected tab, or Events when the selected one has just been turned off.
+    private var activeTab: NotchTab { tabs.contains(tab) ? tab : .events }
 
     private var link: LinkStatus {
         if store.remoteLive { return .live }
@@ -1135,7 +1144,7 @@ struct NotchView: View {
                 // The top row keeps showing the collapsed view (status, meeting, quota); the toast sits below it.
                 ZStack(alignment: .top) {
                     if let notice = toast.notice {
-                        NoticeToastView(notice: notice, notchHeight: geometry.notchHeight,
+                        NoticeToastView(notice: notice, timer: activity.toastTimer, notchHeight: geometry.notchHeight,
                                         onClose: { activity.dismissToast() })
                     } else {
                         ClaudeToastView(toast: toast, notchHeight: geometry.notchHeight,
@@ -1250,9 +1259,9 @@ struct NotchView: View {
                                   fallbackTokens: store.local.last7dTokens)
                     }
 
-                    NotchTabBar(selection: $tab)
+                    NotchTabBar(tabs: tabs, selection: Binding(get: { activeTab }, set: { tab = $0 }))
 
-                    switch tab {
+                    switch activeTab {
                     case .events:
                         AgendaCard(meetings: calendar.today, denied: calendar.denied,
                                    meetingsNoAccess: !calendar.authorized,
@@ -1287,14 +1296,16 @@ struct NotchView: View {
             Spacer(minLength: geometry.notchWidth)
             HStack(spacing: 8) {
                 statusChip
-                Button(action: onTurnOff) {
-                    Image(systemName: "power")
+                // The menu bar icon can be hidden (Bartender, or pushed behind the notch), so Settings is reachable from here too.
+                // A plain window, not a menu: a menu popped up from this non-activating panel doesn't respond.
+                Button(action: onOpenSettings) {
+                    Image(systemName: "gearshape.fill")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.42).opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.6))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(L10n.t("Sembunyikan notch. Nyalakan lagi lewat ikon di menu bar.", "Hide the notch. Turn it back on from the menu bar icon."))
+                .help(L10n.t("Pengaturan", "Settings"))
             }
         }
         .padding(.horizontal, 24)

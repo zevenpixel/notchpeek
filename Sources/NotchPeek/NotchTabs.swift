@@ -26,12 +26,13 @@ enum NotchTab: CaseIterable, Identifiable {
 }
 
 struct NotchTabBar: View {
+    let tabs: [NotchTab]
     @Binding var selection: NotchTab
     static let height: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(NotchTab.allCases) { tab in
+            ForEach(tabs) { tab in
                 let selected = tab == selection
                 Button {
                     selection = tab
@@ -96,6 +97,7 @@ struct PrayerTimeMockView: View {
         Prayer(id: "isya", name: L10n.t("Isya", "Isha"), time: "19:10"),
     ]
     private let nextIndex = 2
+    @AppStorage(SettingsStore.cityKey) private var city = "Jakarta"
     /// Elapsed fraction between the previous prayer and the next one (13:52 between 11:54 and 15:16).
     private let elapsed = 0.58
     private let accent = Color(red: 0.35, green: 0.95, blue: 0.80)
@@ -122,7 +124,7 @@ struct PrayerTimeMockView: View {
     private var header: some View {
         HStack(spacing: 5) {
             Image(systemName: "location.fill").font(.system(size: 8))
-            Text("Jakarta").font(.system(size: 9.5, weight: .bold))
+            Text(city).font(.system(size: 9.5, weight: .bold))
             Text("· 3 Jumadil Awal 1448").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45))
             Spacer()
             MockBadge()

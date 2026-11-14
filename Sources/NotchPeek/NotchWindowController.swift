@@ -50,8 +50,8 @@ final class NotchWindowController {
     private var pointerInside = false
     private var geometry: NotchGeometry
     private(set) var isVisible = true
-    /// Called when the "Turn notch off" button is pressed.
-    var onTurnOff: (() -> Void)?
+    /// Called when the gear button is pressed (opens the Settings window).
+    var onOpenSettings: (() -> Void)?
 
     init(store: UsageStore, calendar: CalendarStore, reminders: ReminderStore, activity: ClaudeActivityStore) {
         self.store = store
@@ -71,14 +71,17 @@ final class NotchWindowController {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isMovable = false
 
-        let host = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, geometry: geometry, onTurnOff: { [weak self] in self?.onTurnOff?() }))
+        let host = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
         panel.contentView = host
 
         // Window size: expanded > toast > collapsed.
         // No `receive(on:)` hop: @Published emits in willSet, so the window grows synchronously *before* SwiftUI
         // renders the new state. A hop makes the resize land mid-animation and the layers animate from the center.
         Publishers.CombineLatest(store.$isExpanded.removeDuplicates(), activity.$toast.removeDuplicates())
-            .sink { [weak self] expanded, toast in self?.applyFrame(expanded: expanded, toast: toast) }
+            .sink { [weak self] expanded, toast in
+                self?.activity.setNotchExpanded(expanded)
+                self?.applyFrame(expanded: expanded, toast: toast)
+            }
             .store(in: &cancellables)
 
         store.isPointerInside = { [weak self] in self?.pointerIsOverNotch() ?? false }
@@ -156,7 +159,7 @@ final class NotchWindowController {
     func screenParametersChanged() {
         guard let screen = NotchGeometry.preferredScreen() else { return }
         geometry = NotchGeometry(screen: screen)
-        panel.contentView = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, geometry: geometry, onTurnOff: { [weak self] in self?.onTurnOff?() }))
+        panel.contentView = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
         applyFrame(expanded: store.isExpanded, toast: activity.toast)
         if isVisible { panel.orderFrontRegardless() }
     }
