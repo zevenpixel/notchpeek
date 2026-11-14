@@ -55,10 +55,13 @@ final class SettingsStore: ObservableObject {
     private static let lonKey = "prayer.lon"
     private static let tzKey = "prayer.tz"
     private static let loginKey = "github.login"
+    private static let reposKey = "workflow.repos"
     private static let tokenAccount = "github-token"
 
     @Published private(set) var place: SavedPlace?
     @Published private(set) var githubLogin: String?
+    /// "owner/name" repos whose GitHub Actions runs the Workflow tab follows.
+    @Published private(set) var repos: [String] = []
 
     private let defaults = UserDefaults.standard
 
@@ -72,6 +75,7 @@ final class SettingsStore: ObservableObject {
         }
         // Only trust the stored login if the token is still in the Keychain.
         if Keychain.get(account: Self.tokenAccount) != nil { githubLogin = defaults.string(forKey: Self.loginKey) }
+        repos = defaults.stringArray(forKey: Self.reposKey) ?? []
     }
 
     /// The saved GitHub token, for the workflow service. Never log it.
@@ -139,6 +143,35 @@ final class SettingsStore: ObservableObject {
         } catch {
             return L10n.t("Tidak bisa menghubungi GitHub (cek koneksi internet).", "Couldn't reach GitHub (check your internet connection).")
         }
+    }
+
+    /// Adds an "owner/name" repo after checking that the token can read its Actions runs. Returns an error message, or nil on success.
+    func addRepo(_ raw: String) async -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["https://github.com/", "github.com/"] where text.hasPrefix(prefix) { text.removeFirst(prefix.count) }
+        if text.hasSuffix(".git") { text.removeLast(4) }
+        guard text.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil else {
+            return L10n.t("Tulis dengan format owner/repo, mis. nanio/notchpeek.", "Use the owner/repo format, e.g. nanio/notchpeek.")
+        }
+        guard !repos.contains(where: { $0.caseInsensitiveCompare(text) == .orderedSame }) else {
+            return L10n.t("Repo itu sudah ada di daftar.", "That repo is already in the list.")
+        }
+        guard let token = githubToken else { return L10n.t("Hubungkan akun GitHub dulu.", "Connect your GitHub account first.") }
+        do {
+            _ = try await GitHubAPI.get("/repos/\(text)/actions/runs", query: [URLQueryItem(name: "per_page", value: "1")], token: token)
+        } catch let failure as GitHubAPI.Failure {
+            return failure.message
+        } catch {
+            return error.localizedDescription
+        }
+        repos.append(text)
+        defaults.set(repos, forKey: Self.reposKey)
+        return nil
+    }
+
+    func removeRepo(_ repo: String) {
+        repos.removeAll { $0 == repo }
+        defaults.set(repos, forKey: Self.reposKey)
     }
 
     func disconnectGitHub() {

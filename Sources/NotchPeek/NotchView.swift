@@ -1083,6 +1083,8 @@ struct NotchView: View {
     @ObservedObject var calendar: CalendarStore
     @ObservedObject var reminders: ReminderStore
     @ObservedObject var activity: ClaudeActivityStore
+    let prayer: PrayerStore
+    let workflow: WorkflowStore
     let geometry: NotchGeometry
     var onOpenSettings: () -> Void = {}
     @State private var tab: NotchTab = .events
@@ -1269,9 +1271,9 @@ struct NotchView: View {
                                    onRetryReminders: { reminders.requestAccess() },
                                    onComplete: { reminders.complete($0) })
                     case .prayer:
-                        PrayerTimeMockView()
+                        PrayerTimeView(store: prayer)
                     case .workflow:
-                        WorkflowMockView()
+                        WorkflowView(store: workflow, onOpenSettings: onOpenSettings)
                     }
 
                     footer

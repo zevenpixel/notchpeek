@@ -12,15 +12,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var toggleItem: NSMenuItem?
     private var alerts: AlertSoundScheduler?
     private let settings = SettingsStore()
+    private lazy var prayer = PrayerStore(settings: settings)
+    private lazy var workflow = WorkflowStore(settings: settings)
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity)
+        controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity,
+                                           prayer: prayer, workflow: workflow)
         store.start()
         calendar.onAccessResolved = { [weak self] in self?.reminders.requestAccess() }
         reminders.start()
         calendar.start()
         activity.start()
+        prayer.onNotice = { [weak self] in self?.activity.postNotice($0) }
+        workflow.onNotice = { [weak self] in self?.activity.postNotice($0) }
+        prayer.start()
+        workflow.start()
         alerts = AlertSoundScheduler(calendar: calendar, reminders: reminders)
         alerts?.start()
         setupStatusItem()
@@ -213,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sender.menu?.items.filter { $0.action == #selector(pickMeetingLead(_:)) }.forEach { $0.state = $0 == sender ? .on : .off }
     }
 
-    /// Shows a sample notification (prayer time and workflow data are still mockups).
+    /// Shows a sample notification, to preview the toast and its sound.
     @objc private func testNotice(_ sender: NSMenuItem) {
         switch sender.tag {
         case 1: activity.postNotice(.prayerSample)

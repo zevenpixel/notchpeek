@@ -49,7 +49,7 @@ struct NoticeInfo: Equatable {
         }
     }
 
-    // MARK: Samples (the prayer and workflow data are still mockups)
+    // MARK: Samples (for the test buttons; real notices are built by PrayerStore and WorkflowStore)
 
     static var prayerSample: NoticeInfo {
         let city = UserDefaults.standard.string(forKey: SettingsStore.cityKey) ?? "Jakarta"

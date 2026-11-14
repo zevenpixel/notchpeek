@@ -15,6 +15,10 @@ struct SettingsView: View {
     @State private var githubError: String?
     @State private var connecting = false
 
+    @State private var repoQuery = ""
+    @State private var repoError: String?
+    @State private var addingRepo = false
+
     var body: some View {
         Form {
             Section {
@@ -32,8 +36,8 @@ struct SettingsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text(L10n.t("Belum ada lokasi. Tab Waktu Salat memakai Jakarta sebagai contoh.",
-                                "No location yet. The Prayer Time tab shows Jakarta as a sample."))
+                    Text(L10n.t("Belum ada lokasi. Tab Waktu Salat memakai Jakarta.",
+                                "No location yet. The Prayer Time tab uses Jakarta."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let cityError { Text(cityError).font(.caption).foregroundStyle(.red) }
@@ -63,6 +67,29 @@ struct SettingsView: View {
                 Link(L10n.t("Buat token di GitHub", "Create a token on GitHub"),
                      destination: URL(string: "https://github.com/settings/personal-access-tokens/new")!)
                     .font(.caption)
+
+                if store.githubLogin != nil {
+                    ForEach(store.repos, id: \.self) { repo in
+                        HStack {
+                            Label(repo, systemImage: "arrow.triangle.branch")
+                            Spacer()
+                            Button(role: .destructive) { store.removeRepo(repo) } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    HStack {
+                        TextField(L10n.t("Repo untuk dipantau", "Repo to follow"), text: $repoQuery, prompt: Text("owner/repo"))
+                            .onSubmit(addRepo)
+                        Button(L10n.t("Tambah", "Add"), action: addRepo)
+                            .disabled(addingRepo || repoQuery.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if addingRepo { ProgressView().controlSize(.small) }
+                    }
+                    if let repoError { Text(repoError).font(.caption).foregroundStyle(.red) }
+                    if store.repos.isEmpty {
+                        Text(L10n.t("Tab Workflow hanya memantau repo di daftar ini.", "The Workflow tab only follows the repos in this list."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 sectionHeader(L10n.t("Akun GitHub · Workflow", "GitHub account · Workflow"), isOn: $workflowTabOn)
             }
@@ -113,6 +140,17 @@ struct SettingsView: View {
             cityError = await store.saveCity(cityQuery)
             if cityError == nil { cityQuery = store.place?.city ?? cityQuery }
             searching = false
+        }
+    }
+
+    private func addRepo() {
+        guard !addingRepo else { return }
+        addingRepo = true
+        repoError = nil
+        Task {
+            repoError = await store.addRepo(repoQuery)
+            if repoError == nil { repoQuery = "" }
+            addingRepo = false
         }
     }
 
