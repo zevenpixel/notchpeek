@@ -37,13 +37,18 @@ struct ClaudeSession: Identifiable, Equatable {
 }
 
 struct ClaudeToast: Identifiable, Equatable {
-    enum Kind { case done, waiting }
+    enum Kind { case done, waiting, notice }
     let id: String
     let kind: Kind
     let session: ClaudeSession
+    /// Set for `.notice` toasts (prayer time, workflow); `session` is then only a placeholder.
+    var notice: NoticeInfo? = nil
 
     /// Height of the area below the physical notch (card + spacing), used for the window size.
-    var contentHeight: CGFloat { session.message.isEmpty ? 102 : 138 }
+    var contentHeight: CGFloat {
+        if notice != nil { return 124 }
+        return session.message.isEmpty ? 102 : 138
+    }
 }
 
 enum ClaudeChipState {
@@ -238,6 +243,15 @@ final class ClaudeActivityStore: ObservableObject {
         }
     }
 
+    /// Shows a generic notification (prayer time, workflow finished) with its sound, through the same queue as Claude's toasts.
+    func postNotice(_ notice: NoticeInfo) {
+        SoundCenter.shared.play(notice.sound)
+        let placeholder = ClaudeSession(id: "notice-\(notice.key)", project: notice.title, cwd: "", state: .done,
+                                        started: nil, updated: Date(), duration: 0, message: "", bundle: nil, itermSession: nil)
+        enqueue(ClaudeToast(id: "notice-\(notice.key)-\(Date().timeIntervalSince1970)", kind: .notice,
+                            session: placeholder, notice: notice))
+    }
+
     private func enqueue(_ t: ClaudeToast) {
         pending.removeAll { $0.session.id == t.session.id }
         pending.append(t)
@@ -253,7 +267,7 @@ final class ClaudeActivityStore: ObservableObject {
 
     private func armDismiss(after seconds: TimeInterval) {
         dismissTask?.cancel()
-        guard let t = toast, t.kind == .done, !hovering else { return }
+        guard let t = toast, t.kind != .waiting, !hovering else { return }
         dismissTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             if !Task.isCancelled { self?.dismissToast() }

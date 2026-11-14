@@ -79,6 +79,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(claudeItem)
         menu.addItem(makeSoundMenu())
 
+        let testItem = NSMenuItem(title: L10n.t("Uji notifikasi", "Test notifications"), action: nil, keyEquivalent: "")
+        let testMenu = NSMenu()
+        let tests: [(String, Int)] = [
+            (L10n.t("Waktu salat masuk", "Prayer time"), 1),
+            (L10n.t("Workflow selesai", "Workflow finished"), 2),
+            (L10n.t("Workflow gagal", "Workflow failed"), 3),
+        ]
+        for (title, tag) in tests {
+            let item = NSMenuItem(title: title, action: #selector(testNotice(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = tag
+            testMenu.addItem(item)
+        }
+        testItem.submenu = testMenu
+        menu.addItem(testItem)
+
         let visible = controller?.isVisible ?? true
         let toggle = NSMenuItem(title: visible ? L10n.t("Matikan notch", "Turn notch off") : L10n.t("Nyalakan notch", "Turn notch on"),
                                 action: #selector(toggleNotch), keyEquivalent: "n")
@@ -188,6 +204,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func pickMeetingLead(_ sender: NSMenuItem) {
         SoundCenter.meetingLeadMinutes = sender.tag
         sender.menu?.items.filter { $0.action == #selector(pickMeetingLead(_:)) }.forEach { $0.state = $0 == sender ? .on : .off }
+    }
+
+    /// Shows a sample notification (prayer time and workflow data are still mockups).
+    @objc private func testNotice(_ sender: NSMenuItem) {
+        switch sender.tag {
+        case 1: activity.postNotice(.prayerSample)
+        case 2: activity.postNotice(.workflowSuccessSample)
+        case 3: activity.postNotice(.workflowFailedSample)
+        default: return
+        }
     }
 
     @objc private func toggleNotch() {

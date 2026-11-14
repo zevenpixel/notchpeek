@@ -23,6 +23,22 @@ struct NotchShape: Shape {
     }
 }
 
+/// A notch shape of an animatable size, pinned to the top center of its rect. Used for the fill, the clip and the hover area,
+/// so the notch grows from the top edge downward while its width follows.
+struct NotchRevealShape: Shape {
+    var width: CGFloat
+    var height: CGFloat
+    var bottomRadius: CGFloat
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(width, height), bottomRadius) }
+        set { width = newValue.first.first; height = newValue.first.second; bottomRadius = newValue.second }
+    }
+    func path(in r: CGRect) -> Path {
+        let rect = CGRect(x: r.midX - width / 2, y: r.minY, width: width, height: height)
+        return NotchShape(bottomRadius: bottomRadius).path(in: rect)
+    }
+}
+
 enum Palette {
     /// Warning color based on percentage (used when quota is nearly exhausted).
     static func status(_ percent: Double) -> [Color] {
@@ -1069,6 +1085,7 @@ struct NotchView: View {
     @ObservedObject var activity: ClaudeActivityStore
     let geometry: NotchGeometry
     var onTurnOff: () -> Void = {}
+    @State private var tab: NotchTab = .events
 
     private var link: LinkStatus {
         if store.remoteLive { return .live }
@@ -1088,21 +1105,43 @@ struct NotchView: View {
         }
     }
 
+    /// Size the black notch shape animates to. The window is already at least this big (see NotchWindowController).
+    private func shapeSize(expanded: Bool) -> CGSize {
+        if expanded {
+            return CGSize(width: NotchGeometry.expandedSize.width, height: geometry.notchHeight + NotchGeometry.expandedSize.height)
+        }
+        if let toast = activity.toast {
+            return CGSize(width: NotchGeometry.expandedSize.width, height: geometry.notchHeight + toast.contentHeight)
+        }
+        return CGSize(width: geometry.notchWidth + NotchGeometry.sideWidth * 2, height: geometry.notchHeight)
+    }
+
     var body: some View {
         let expanded = store.isExpanded
+        let size = shapeSize(expanded: expanded)
+        let shape = NotchRevealShape(width: size.width, height: size.height,
+                                     bottomRadius: expanded ? 26 : (activity.toast != nil ? 22 : 10))
         ZStack(alignment: .top) {
-            NotchShape(bottomRadius: expanded ? 26 : (activity.toast != nil ? 22 : 10))
-                .fill(Color.black)
+            Color.black
 
             if expanded {
+                // Fixed-size layout; the animated clip shape reveals it from the top down.
                 expandedContent
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                    .frame(width: NotchGeometry.expandedSize.width,
+                           height: geometry.notchHeight + NotchGeometry.expandedSize.height,
+                           alignment: .top)
+                    .transition(.opacity)
             } else if let toast = activity.toast {
                 // The top row keeps showing the collapsed view (status, meeting, quota); the toast sits below it.
                 ZStack(alignment: .top) {
-                    ClaudeToastView(toast: toast, notchHeight: geometry.notchHeight,
-                                    onOpen: { activity.focus(toast.session); activity.dismissToast() },
-                                    onClose: { activity.dismissToast() })
+                    if let notice = toast.notice {
+                        NoticeToastView(notice: notice, notchHeight: geometry.notchHeight,
+                                        onClose: { activity.dismissToast() })
+                    } else {
+                        ClaudeToastView(toast: toast, notchHeight: geometry.notchHeight,
+                                        onOpen: { activity.focus(toast.session); activity.dismissToast() },
+                                        onClose: { activity.dismissToast() })
+                    }
                     collapsedContent
                 }
                 .transition(.opacity)
@@ -1111,9 +1150,13 @@ struct NotchView: View {
                     .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipShape(shape)
+        .contentShape(shape)
         .foregroundStyle(.white)
-        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: expanded)
+        .animation(.spring(response: 0.42, dampingFraction: 0.9), value: expanded)
         .animation(.spring(response: 0.38, dampingFraction: 0.85), value: activity.toast?.id)
+        // Hover only counts inside the visible shape, not the transparent part of the window while it shrinks.
         .onHover { hovering in
             // While a toast is showing, the cursor only holds off the automatic dismissal; the notch doesn't expand fully.
             if activity.toast != nil && !store.isExpanded {
@@ -1207,11 +1250,20 @@ struct NotchView: View {
                                   fallbackTokens: store.local.last7dTokens)
                     }
 
-                    AgendaCard(meetings: calendar.today, denied: calendar.denied,
-                               meetingsNoAccess: !calendar.authorized,
-                               reminders: reminders.today, remindersDenied: !reminders.authorized, remindersNote: reminders.note,
-                               onRetryReminders: { reminders.requestAccess() },
-                               onComplete: { reminders.complete($0) })
+                    NotchTabBar(selection: $tab)
+
+                    switch tab {
+                    case .events:
+                        AgendaCard(meetings: calendar.today, denied: calendar.denied,
+                                   meetingsNoAccess: !calendar.authorized,
+                                   reminders: reminders.today, remindersDenied: !reminders.authorized, remindersNote: reminders.note,
+                                   onRetryReminders: { reminders.requestAccess() },
+                                   onComplete: { reminders.complete($0) })
+                    case .prayer:
+                        PrayerTimeMockView()
+                    case .workflow:
+                        WorkflowMockView()
+                    }
 
                     footer
                         .padding(.horizontal, 6)

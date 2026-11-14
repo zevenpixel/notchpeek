@@ -12,6 +12,8 @@ final class UsageStore: ObservableObject {
 
     private var timer: Timer?
     private var collapseTask: Task<Void, Never>?
+    /// Whether the mouse is really over the notch. Set by the window controller; used to ignore spurious hover-exit events.
+    var isPointerInside: () -> Bool = { false }
 
     // Rate limiting: the unofficial usage endpoint is sensitive to repeated calls.
     private let autoInterval: TimeInterval = 600    // automatic/hover refresh: at most once per 10 minutes
@@ -133,7 +135,9 @@ final class UsageStore: ObservableObject {
             // A small delay so it doesn't flicker when the cursor passes over the edge.
             collapseTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 250_000_000)
-                if !Task.isCancelled { self?.isExpanded = false }
+                // SwiftUI sometimes reports a hover exit when the window is resized under a still cursor.
+                // If the pointer is still over the notch, stay expanded; a real exit will arrive later.
+                if !Task.isCancelled, let self, !self.isPointerInside() { self.isExpanded = false }
             }
         }
     }

@@ -6,7 +6,7 @@ final class SoundCenter {
     static let shared = SoundCenter()
 
     enum Kind: String, CaseIterable {
-        case done, permission, meeting, reminder
+        case done, permission, meeting, reminder, prayer, workflow
 
         var title: String {
             switch self {
@@ -14,6 +14,8 @@ final class SoundCenter {
             case .permission: return L10n.t("Claude butuh izin", "Claude needs approval")
             case .meeting:  return L10n.t("Meeting sebentar lagi", "Meeting starting soon")
             case .reminder: return L10n.t("Pengingat jatuh tempo", "Reminder due")
+            case .prayer:   return L10n.t("Waktu salat masuk", "Prayer time")
+            case .workflow: return L10n.t("Workflow selesai", "Workflow finished")
             }
         }
         var defaultSound: String {
@@ -22,6 +24,8 @@ final class SoundCenter {
             case .permission: return "Funk"
             case .meeting:  return "Hero"
             case .reminder: return "Ping"
+            case .prayer:   return "Purr"
+            case .workflow: return "Pop"
             }
         }
     }

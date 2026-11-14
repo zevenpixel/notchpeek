@@ -15,7 +15,8 @@ struct NotchGeometry {
     }
 
     static let sideWidth: CGFloat = 86
-    static let expandedSize = CGSize(width: 440, height: 288)
+    // 288 + tab bar (24) + VStack spacing (10)
+    static let expandedSize = CGSize(width: 440, height: 322)
     static let meetingCardHeight: CGFloat = 170
 
     static func preferredScreen() -> NSScreen? {
@@ -44,6 +45,9 @@ final class NotchWindowController {
     private let activity: ClaudeActivityStore
     private let panel: NSPanel
     private var cancellables = Set<AnyCancellable>()
+    private var shrinkTask: Task<Void, Never>?
+    private var pointerTimer: Timer?
+    private var pointerInside = false
     private var geometry: NotchGeometry
     private(set) var isVisible = true
     /// Called when the "Turn notch off" button is pressed.
@@ -71,12 +75,47 @@ final class NotchWindowController {
         panel.contentView = host
 
         // Window size: expanded > toast > collapsed.
+        // No `receive(on:)` hop: @Published emits in willSet, so the window grows synchronously *before* SwiftUI
+        // renders the new state. A hop makes the resize land mid-animation and the layers animate from the center.
         Publishers.CombineLatest(store.$isExpanded.removeDuplicates(), activity.$toast.removeDuplicates())
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] expanded, toast in self?.applyFrame(expanded: expanded, toast: toast) }
             .store(in: &cancellables)
 
+        store.isPointerInside = { [weak self] in self?.pointerIsOverNotch() ?? false }
+
+        // Hover is detected by polling the pointer position, not only by SwiftUI's onHover: onHover is delayed or lost
+        // for seconds on a non-active panel whose window is resized. Polling is cheap and reacts within ~40 ms.
+        let timer = Timer(timeInterval: 0.04, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.pollPointer() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pointerTimer = timer
+
         panel.orderFrontRegardless()
+    }
+
+    /// The visible notch area right now (not the window, which can be larger while it shrinks).
+    private func notchRect() -> NSRect {
+        if store.isExpanded { return geometry.frame(expanded: true) }
+        if let toast = activity.toast { return geometry.toastFrame(contentHeight: toast.contentHeight) }
+        return geometry.frame(expanded: false)
+    }
+
+    private func pointerIsOverNotch() -> Bool {
+        notchRect().insetBy(dx: -2, dy: -2).contains(NSEvent.mouseLocation)
+    }
+
+    private func pollPointer() {
+        guard isVisible else { pointerInside = false; return }
+        let inside = pointerIsOverNotch()
+        guard inside != pointerInside else { return }
+        pointerInside = inside
+        // Same routing as the view's onHover: while only a toast shows, hover just holds off its dismissal.
+        if activity.toast != nil && !store.isExpanded {
+            activity.setToastHover(inside)
+        } else {
+            store.setHover(inside)
+        }
     }
 
     /// Shows or hides the notch. When hidden, only the menu bar icon remains.
@@ -99,7 +138,18 @@ final class NotchWindowController {
         } else {
             frame = geometry.frame(expanded: false)
         }
-        panel.setFrame(frame, display: true)
+        shrinkTask?.cancel()
+        let current = panel.frame
+        if frame.width >= current.width && frame.height >= current.height {
+            // Growing: the window opens at once; the SwiftUI shape animates inside it.
+            panel.setFrame(frame, display: true)
+        } else {
+            // Shrinking: wait for the SwiftUI collapse animation to finish, otherwise the notch would be cut off.
+            shrinkTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                if !Task.isCancelled { self?.panel.setFrame(frame, display: true) }
+            }
+        }
     }
 
     /// Called when a monitor is plugged in/unplugged or the resolution changes.
