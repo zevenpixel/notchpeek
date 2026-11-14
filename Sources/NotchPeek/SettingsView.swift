@@ -1,11 +1,18 @@
 import SwiftUI
+import EventKit
 
-/// Settings window content: location (prayer times) and GitHub account (workflows).
+/// Settings window content, in tabs: General, Notifications, Prayer Time, Workflow.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
+    @ObservedObject var activity: ClaudeActivityStore
     @AppStorage(SettingsStore.prayerTabKey) private var prayerTabOn = true
     @AppStorage(SettingsStore.workflowTabKey) private var workflowTabOn = true
     var onTestNotice: (NoticeInfo) -> Void = { _ in }
+    var onLanguageChange: () -> Void = {}
+    var onOpenCalendarAccess: () -> Void = {}
+    var onOpenRemindersAccess: () -> Void = {}
+
+    @State private var language = L10n.setting
 
     @State private var cityQuery = ""
     @State private var cityError: String?
@@ -20,8 +27,92 @@ struct SettingsView: View {
     @State private var addingRepo = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            TabView {
+                generalTab.tabItem { Label(L10n.t("Umum", "General"), systemImage: "gearshape") }
+                notificationsTab.tabItem { Label(L10n.t("Notifikasi", "Notifications"), systemImage: "bell") }
+                prayerTab.tabItem { Label(L10n.t("Waktu Salat", "Prayer Time"), systemImage: "moon.stars") }
+                workflowTab.tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
+            }
+            .padding(.top, 18)       // keeps the tab strip away from the title bar
+            .padding(.horizontal, 12)
+
+            Divider()
+            HStack {
+                Spacer()
+                Button(L10n.t("Keluar dari NotchPeek", "Quit NotchPeek"), role: .destructive) { NSApp.terminate(nil) }
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+        }
+        .frame(width: 500, height: 470)
+        .onAppear { cityQuery = store.place?.city ?? "" }
+    }
+
+    // MARK: Tabs
+
+    private var generalTab: some View {
         Form {
             Section {
+                Picker("Bahasa / Language", selection: $language) {
+                    Text(L10n.t("Otomatis (ikuti sistem)", "Automatic (follow system)")).tag(AppLanguage.auto)
+                    Text("English").tag(AppLanguage.en)
+                    Text("Bahasa Indonesia").tag(AppLanguage.id)
+                }
+                .onChange(of: language) { new in
+                    L10n.setting = new
+                    onLanguageChange()
+                }
+            }
+            Section(L10n.t("Izin akses", "Access")) {
+                PermissionRow(icon: "calendar", title: L10n.t("Kalender", "Calendar"),
+                              detail: L10n.t("Untuk menampilkan meeting hari ini", "Shows today's meetings"),
+                              entity: .event, action: onOpenCalendarAccess)
+                PermissionRow(icon: "checklist", title: L10n.t("Pengingat", "Reminders"),
+                              detail: L10n.t("Untuk menampilkan pengingat hari ini", "Shows today's reminders"),
+                              entity: .reminder, action: onOpenRemindersAccess)
+            }
+        }
+        .formStyle(.grouped)
+        .padding(.top, 12)
+    }
+
+    private var notificationsTab: some View {
+        Form {
+            Section(L10n.t("Claude Code", "Claude Code")) {
+                Toggle(L10n.t("Tampilkan notifikasi", "Show notifications"), isOn: Binding(
+                    get: { activity.notificationsEnabled }, set: { activity.notificationsEnabled = $0 }))
+                Toggle(L10n.t("Hanya task lebih dari 30 detik", "Only tasks longer than 30 seconds"), isOn: Binding(
+                    get: { activity.onlyLongTasks }, set: { activity.onlyLongTasks = $0 }))
+                Toggle(L10n.t("Sembunyikan jika terminal aktif", "Hide when the terminal is in front"), isOn: Binding(
+                    get: { activity.suppressWhenTerminalFront }, set: { activity.suppressWhenTerminalFront = $0 }))
+            }
+            Section(L10n.t("Suara", "Sounds")) {
+                ForEach(SoundCenter.Kind.allCases, id: \.self) { SoundRow(kind: $0) }
+                Picker(L10n.t("Bunyi sebelum meeting", "Meeting sound lead"), selection: Binding(
+                    get: { SoundCenter.meetingLeadMinutes }, set: { SoundCenter.meetingLeadMinutes = $0 })) {
+                    ForEach(SoundCenter.meetingLeadChoices, id: \.self) { Text(L10n.t("\($0) menit", "\($0) min")).tag($0) }
+                }
+            }
+            Section(L10n.t("Uji notifikasi", "Test notifications")) {
+                HStack {
+                    Button(L10n.t("Waktu salat", "Prayer time")) { onTestNotice(.prayerSample) }
+                    Button(L10n.t("Workflow selesai", "Workflow finished")) { onTestNotice(.workflowSuccessSample) }
+                    Button(L10n.t("Workflow gagal", "Workflow failed")) { onTestNotice(.workflowFailedSample) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .padding(.top, 12)
+    }
+
+    private var prayerTab: some View {
+        Form {
+            Section {
+                Toggle(L10n.t("Tampilkan tab di notch", "Show tab in the notch"), isOn: $prayerTabOn)
+            }
+            Section(L10n.t("Lokasi", "Location")) {
                 HStack {
                     TextField(L10n.t("Kota", "City"), text: $cityQuery, prompt: Text(L10n.t("mis. Jakarta", "e.g. Jakarta")))
                         .onSubmit(search)
@@ -41,12 +132,19 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let cityError { Text(cityError).font(.caption).foregroundStyle(.red) }
-            } header: {
-                sectionHeader(L10n.t("Lokasi · Waktu Salat", "Location · Prayer Time"), isOn: $prayerTabOn)
             }
+        }
+        .formStyle(.grouped)
+        .padding(.top, 12)
+    }
 
+    private var workflowTab: some View {
+        Form {
             Section {
-                SecureField(L10n.t("Personal access token", "Personal access token"), text: $token, prompt: Text("github_pat_… / ghp_…"))
+                Toggle(L10n.t("Tampilkan tab di notch", "Show tab in the notch"), isOn: $workflowTabOn)
+            }
+            Section(L10n.t("Akun GitHub", "GitHub account")) {
+                SecureField("Personal access token", text: $token, prompt: Text("github_pat_… / ghp_…"))
                     .onSubmit(connect)
                 HStack {
                     Button(L10n.t("Simpan & uji", "Save & test"), action: connect)
@@ -67,8 +165,9 @@ struct SettingsView: View {
                 Link(L10n.t("Buat token di GitHub", "Create a token on GitHub"),
                      destination: URL(string: "https://github.com/settings/personal-access-tokens/new")!)
                     .font(.caption)
-
-                if store.githubLogin != nil {
+            }
+            if store.githubLogin != nil {
+                Section(L10n.t("Repo dipantau", "Followed repos")) {
                     ForEach(store.repos, id: \.self) { repo in
                         HStack {
                             Label(repo, systemImage: "arrow.triangle.branch")
@@ -78,7 +177,7 @@ struct SettingsView: View {
                         }
                     }
                     HStack {
-                        TextField(L10n.t("Repo untuk dipantau", "Repo to follow"), text: $repoQuery, prompt: Text("owner/repo"))
+                        TextField(L10n.t("Tambah repo", "Add repo"), text: $repoQuery, prompt: Text("owner/repo"))
                             .onSubmit(addRepo)
                         Button(L10n.t("Tambah", "Add"), action: addRepo)
                             .disabled(addingRepo || repoQuery.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -90,46 +189,10 @@ struct SettingsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            } header: {
-                sectionHeader(L10n.t("Akun GitHub · Workflow", "GitHub account · Workflow"), isOn: $workflowTabOn)
-            }
-
-            Section {
-                HStack {
-                    Button(L10n.t("Waktu salat", "Prayer time")) { onTestNotice(.prayerSample) }
-                    Button(L10n.t("Workflow selesai", "Workflow finished")) { onTestNotice(.workflowSuccessSample) }
-                    Button(L10n.t("Workflow gagal", "Workflow failed")) { onTestNotice(.workflowFailedSample) }
-                }
-                Text(L10n.t("Toast muncul di notch begitu kursor tidak berada di atas notch.",
-                            "The toast appears at the notch once the pointer is not over it."))
-                    .font(.caption).foregroundStyle(.secondary)
-            } header: {
-                Text(L10n.t("Uji notifikasi", "Test notifications"))
-            }
-
-            Section {
-                Button(L10n.t("Keluar dari NotchPeek", "Quit NotchPeek"), role: .destructive) { NSApp.terminate(nil) }
-            } header: {
-                Text(L10n.t("Aplikasi", "App"))
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { cityQuery = store.place?.city ?? "" }
-    }
-
-    /// Section title with a switch on the right that shows or hides the feature's tab in the expanded notch.
-    private func sectionHeader(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Toggle(L10n.t("Tampilkan tab", "Show tab"), isOn: isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .help(L10n.t("Tampilkan tab ini saat notch terbuka", "Show this tab when the notch expands"))
-        }
+        .padding(.top, 12)
     }
 
     private func search() {
@@ -163,5 +226,68 @@ struct SettingsView: View {
             if githubError == nil { token = "" }
             connecting = false
         }
+    }
+}
+
+/// One notification sound: on/off switch and sound choice (previewed when picked).
+private struct SoundRow: View {
+    let kind: SoundCenter.Kind
+    @State private var enabled: Bool
+    @State private var name: String
+
+    init(kind: SoundCenter.Kind) {
+        self.kind = kind
+        _enabled = State(initialValue: SoundCenter.shared.isEnabled(kind))
+        _name = State(initialValue: SoundCenter.shared.soundName(kind))
+    }
+
+    var body: some View {
+        HStack {
+            Toggle(kind.title, isOn: $enabled)
+                .onChange(of: enabled) { on in SoundCenter.shared.setEnabled(kind, on) }
+            Picker("", selection: $name) {
+                ForEach(SoundCenter.choices, id: \.self) { Text($0).tag($0) }
+            }
+            .labelsHidden()
+            .frame(width: 120)
+            .onChange(of: name) { new in
+                SoundCenter.shared.setSoundName(kind, new)
+                SoundCenter.shared.play(kind, preview: true)
+            }
+        }
+    }
+}
+
+/// One macOS permission: shows whether it is granted and offers the way to change it.
+private struct PermissionRow: View {
+    let icon: String
+    let title: String
+    let detail: String
+    let entity: EKEntityType
+    let action: () -> Void
+
+    @State private var granted = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 22).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Label(granted ? L10n.t("Diizinkan", "Allowed") : L10n.t("Belum diizinkan", "Not allowed"),
+                  systemImage: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(granted ? .green : .orange)
+            Button(granted ? L10n.t("Kelola", "Manage") : L10n.t("Izinkan…", "Allow…"), action: action)
+        }
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        let status = EKEventStore.authorizationStatus(for: entity)
+        granted = status != .notDetermined && status != .denied && status != .restricted
     }
 }

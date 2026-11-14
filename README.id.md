@@ -20,13 +20,17 @@ Notch macOS yang menampilkan **quota Claude** (sesi 5 jam dan mingguan), **meeti
   - Pengingat tampil sebagai lonceng di baris bawah. Klik untuk melihat dan menandainya **Selesai**.
   - Garis oranye transparan menandai waktu sekarang. Panah kiri/kanan menggeser jendela 2 jam.
 - **Notifikasi Claude Code:** saat task selesai, notch menurunkan toast (project, durasi, pesan terakhir) dengan tombol **Buka terminal**. Bila Claude menunggu izin, toast kuning tetap tampil sampai dijawab. Di notch collapsed, sisi kiri menampilkan spinner dan nama tool yang sedang dipakai Claude (Edit, Bash, Baca, Cari...) saat bekerja, centang saat selesai, dan lonceng saat butuh kamu. Lompat ke terminal mendukung iTerm2 (tab yang tepat) dan IDE JetBrains seperti WebStorm (aplikasi dibawa ke depan).
+- **Tab di notch expanded:** Events & Reminders, plus tab opsional **Waktu Salat** dan **Workflow**, masing-masing punya switch aktif/nonaktif di Pengaturan.
+- **Waktu Salat:** jadwal salat harian untuk kota yang diatur di Pengaturan, dengan toast hitung mundur saat waktu salat masuk.
+- **Workflow:** memantau GitHub Actions untuk repo pilihanmu (token disimpan di Keychain) dan menampilkan toast saat run selesai atau gagal.
+- **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari empat tab: *Umum* (bahasa, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Waktu Salat*, dan *Workflow*.
 - Maskot **Nano**, robot bergaya 3D yang mata dan cahayanya mengikuti status (online, memuat, cache/pemakaian tinggi, offline).
 - **Ikon power** (kanan atas saat expanded) menyembunyikan notch. Nyalakan lagi lewat ikon menu bar atau buka ulang app.
 - Mac tanpa notch memakai notch virtual selebar 190 pt di tengah atas layar.
 
 ## Bahasa
 
-Tampilan tersedia dalam **bahasa Inggris dan Indonesia**. Secara default mengikuti bahasa macOS; bisa diganti lewat ikon menu bar di *Bahasa / Language*.
+Tampilan tersedia dalam **bahasa Inggris dan Indonesia**. Secara default mengikuti bahasa macOS; bisa diganti di Pengaturan › Umum (atau lewat ikon menu bar di *Bahasa / Language*).
 
 ## Kebutuhan
 
@@ -73,14 +77,14 @@ Cadangan, hanya bila berkas di atas belum ada:
 
 Claude Code bisa menjalankan perintah kecil ("hook") saat prompt dimulai, tool selesai, butuh izin, task berakhir, dan sesi ditutup. `./scripts/install.sh` (di atas) memasangnya juga; setelah itu mulai ulang Claude Code. Tiap sesi menulis berkas status kecil ke `~/.claude/notchpeek-events/` yang diamati app.
 
-- Ikon menu bar › *Notifikasi Claude Code*: matikan notifikasi, hanya task lebih dari 30 detik, sembunyikan toast bila terminal sudah di depan.
+- Pengaturan › *Notifikasi*: matikan notifikasi, hanya task lebih dari 30 detik, sembunyikan toast bila terminal sudah di depan.
 - **Buka terminal** di iTerm2 meminta izin Automation sekali, agar bisa memilih tab yang tepat.
 - Hook hanya memberi tahu. Menyetujui izin tetap dilakukan di terminal.
 - Hook `PreToolUse` dan `PostToolUse` berjalan di setiap tool call (±20 ms): yang pertama mencatat tool yang dipakai, yang kedua menghapus status "butuh izin". Hapus entri itu dari `settings.json` bila tidak mau; notch lalu menampilkan "Bekerja" dan toast kuning hilang saat task berakhir.
 
 ## Suara
 
-Ikon menu bar › *Suara* punya satu entri per kejadian, masing-masing dengan saklar dan pilihan 14 suara sistem macOS (memilih satu langsung memutar pratinjaunya):
+Pengaturan › *Notifikasi* (atau ikon menu bar › *Suara*) punya satu entri per kejadian, masing-masing dengan saklar dan pilihan 14 suara sistem macOS (memilih satu langsung memutar pratinjaunya):
 
 - *Task Claude selesai*: diputar bersama toast "selesai".
 - *Claude butuh izin*: diputar bersama toast kuning "butuh izin".
@@ -107,7 +111,7 @@ Semua diproses lokal. NotchPeek membaca `~/.claude` (termasuk pesan terakhir Cla
 | Dialog izin tidak muncul | `tccutil reset All id.web.nanio.notchpeek`, lalu buka ulang app. |
 | Status tetap **Cache** | Kirim pesan di Claude Code, lalu `cat ~/.claude/notchpeek-usage.json` dan bandingkan `updated` dengan `date +%s`. |
 | HTTP 429 dari endpoint cadangan | Pakai cara status line di atas; jangan membuka ulang app berulang kali. |
-| Tidak ada toast saat task selesai | `ls ~/.claude/notchpeek-events/` harus menampilkan berkas setelah kamu mengirim prompt. Bila kosong, jalankan lagi `./scripts/install.sh` dan mulai ulang Claude Code. Task di bawah 30 detik dilewati secara default (menu bar › Notifikasi Claude Code). |
+| Tidak ada toast saat task selesai | `ls ~/.claude/notchpeek-events/` harus menampilkan berkas setelah kamu mengirim prompt. Bila kosong, jalankan lagi `./scripts/install.sh` dan mulai ulang Claude Code. Task di bawah 30 detik dilewati secara default (Pengaturan › Notifikasi). |
 | Notch hilang | Klik ikon gauge di menu bar › *Nyalakan notch*, atau `open NotchPeek.app`. |
 | Gatekeeper memblokir build unduhan | Build dari source, atau `xattr -dr com.apple.quarantine NotchPeek.app` (app ditandatangani ad-hoc, tidak dinotarisasi). |
 

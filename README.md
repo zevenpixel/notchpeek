@@ -20,13 +20,17 @@ A macOS notch app that shows your **Claude usage limits** (5-hour session and we
   - Reminders appear as bell markers on a row below. Click one to see it and mark it **Done**.
   - A translucent orange line marks the current time. Use the arrows to move the window by 2 hours.
 - **Claude Code notifications:** when a task finishes the notch drops a toast (project, duration, last message) with an **Open terminal** button. When Claude is waiting for a permission, a persistent amber toast appears. On the collapsed notch the left side shows a spinner with the name of the tool Claude is using (Edit, Bash, Read, Search...) while it works, a check mark when done, and a bell when it needs you. Terminal jump supports iTerm2 (exact tab) and JetBrains IDEs such as WebStorm (brings the app forward).
+- **Tabs in the expanded notch:** Events & Reminders, plus optional **Prayer Time** and **Workflow** tabs, each with its own on/off switch in Settings.
+- **Prayer Time:** daily prayer schedule for the city you set in Settings, with a countdown toast when a prayer time arrives.
+- **Workflow:** follows GitHub Actions runs for the repos you choose (token kept in the Keychain) and shows a toast when a run finishes or fails.
+- **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in four tabs: *General* (language, Calendar/Reminders access status), *Notifications* (Claude Code options, per-event sounds, test toasts), *Prayer Time* and *Workflow*.
 - **Nano**, a small 3D-style robot mascot whose eyes and glow follow the app state (online, loading, cache/high usage, offline).
 - **Power icon** (top right when expanded) hides the notch. Bring it back from the menu bar icon or by reopening the app.
 - Works on Macs without a notch (uses a virtual 190 pt notch at top centre).
 
 ## Language
 
-The interface is available in **English and Indonesian**. It follows your macOS language by default; you can switch it from the menu bar icon under *Bahasa / Language*.
+The interface is available in **English and Indonesian**. It follows your macOS language by default; you can switch it in Settings › General (or the menu bar icon under *Bahasa / Language*).
 
 ## Requirements
 
@@ -73,14 +77,14 @@ Fallbacks, used only if that file does not exist:
 
 Claude Code can run small commands ("hooks") when a prompt starts, a tool finishes, it needs permission, a task ends and a session closes. `./scripts/install.sh` (above) adds them too; restart Claude Code afterwards. Each session writes a tiny status file to `~/.claude/notchpeek-events/`, which the app watches.
 
-- Menu bar icon › *Claude Code Notifications*: turn notifications off, only notify for tasks longer than 30 seconds, hide the toast when the terminal is already in front.
+- Settings › *Notifications* (or menu bar icon › *Claude Code Notifications*): turn notifications off, only notify for tasks longer than 30 seconds, hide the toast when the terminal is already in front.
 - **Open terminal** in iTerm2 asks for Automation permission once, so it can select the right tab.
 - The hook only notifies. Approving a permission still happens in the terminal.
 - The `PreToolUse` and `PostToolUse` hooks run on every tool call (about 20 ms): the first records which tool is in use, the second clears the "needs permission" state. Remove those entries from `settings.json` if you do not want them; the notch then shows "Bekerja" and the amber toast clears when the task ends.
 
 ## Sounds
 
-Menu bar icon › *Suara* has one entry per event, each with an on/off switch and a choice of 14 macOS system sounds (picking one plays a preview):
+Settings › *Notifications* (or menu bar icon › *Sounds*) has one entry per event, each with an on/off switch and a choice of 14 macOS system sounds (picking one plays a preview):
 
 - *Task Claude selesai*: played with the "done" toast.
 - *Claude butuh izin*: played with the amber "needs permission" toast.
@@ -107,7 +111,7 @@ Everything is processed locally. NotchPeek reads `~/.claude` (including the last
 | No permission dialog appears | `tccutil reset All id.web.nanio.notchpeek`, then relaunch. |
 | Status stays on **Cache** | Send a message in Claude Code, then `cat ~/.claude/notchpeek-usage.json` and compare `updated` with `date +%s`. |
 | HTTP 429 from the fallback endpoint | Use the status line method above; avoid reopening the app repeatedly. |
-| No toast when a task finishes | `ls ~/.claude/notchpeek-events/` should list a file after you send a prompt. If empty, rerun `./scripts/install.sh` and restart Claude Code. Tasks under 30 s are skipped by default (menu bar › Claude Code Notifications). |
+| No toast when a task finishes | `ls ~/.claude/notchpeek-events/` should list a file after you send a prompt. If empty, rerun `./scripts/install.sh` and restart Claude Code. Tasks under 30 s are skipped by default (Settings › Notifications). |
 | Notch hidden | Click the menu bar gauge icon › *Turn notch on*, or `open NotchPeek.app`. |
 | Gatekeeper blocks a downloaded build | Build from source, or `xattr -dr com.apple.quarantine NotchPeek.app` (the app is ad-hoc signed, not notarised). |
 

@@ -236,7 +236,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = L10n.t("Pengaturan NotchPeek", "NotchPeek Settings")
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(store: settings, onTestNotice: { [weak self] in self?.activity.postNotice($0) }))
+            window.contentView = NSHostingView(rootView: SettingsView(
+                store: settings,
+                activity: activity,
+                onTestNotice: { [weak self] in self?.activity.postNotice($0) },
+                onLanguageChange: { [weak self] in
+                    self?.statusItem?.menu = self?.buildMenu()
+                    self?.store.objectWillChange.send()   // makes the notch view redraw in the new language
+                },
+                onOpenCalendarAccess: { [weak self] in self?.openCalendarPrivacy() },
+                onOpenRemindersAccess: { [weak self] in self?.openRemindersPrivacy() }
+            ))
             window.center()
             settingsWindow = window
         }
