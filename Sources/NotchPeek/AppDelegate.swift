@@ -17,7 +17,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var series = SeriesStore(settings: settings)
     private var settingsWindow: NSWindow?
 
+    /// An accessory app has no main menu, so ⌘V/⌘C/⌘X/⌘A never reach text fields (pasting a token failed).
+    /// An Edit menu in NSApp.mainMenu restores those key equivalents.
+    private func installEditMenu() {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        editItem.submenu = edit
+        let main = NSMenu()
+        main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installEditMenu()
         controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity,
                                            prayer: prayer, workflow: workflow, series: series)
         store.start()
