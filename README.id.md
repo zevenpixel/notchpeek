@@ -39,6 +39,10 @@ Tampilan tersedia dalam **bahasa Inggris dan Indonesia**. Secara default mengiku
 - Xcode Command Line Tools (`xcode-select --install`)
 - [Claude Code](https://claude.com/claude-code) terpasang dan sudah login (angka quota berasal dari sini)
 
+## Pasang
+
+Unduh `NotchPeek-x.y.z.zip` dari [rilis terbaru](https://github.com/zevenpixel/notchpeek/releases/latest), ekstrak, lalu pindahkan `NotchPeek.app` ke Applications. App belum dinotarisasi, jadi saat pertama dibuka klik kanan lalu pilih *Open* (atau lihat Pemecahan masalah). Setelah itu jalankan `./scripts/install.sh` dari repo ini untuk menghubungkannya ke Claude Code (lihat di bawah).
+
 ## Build dan jalankan
 
 ```bash
@@ -102,7 +106,14 @@ Tiap item hanya berbunyi sekali, dan tidak ada yang berbunyi dalam 20 detik pert
 
 ## Privasi
 
-Semua diproses lokal. NotchPeek membaca `~/.claude` (termasuk pesan terakhir Claude dari task yang selesai, hanya ditampilkan di toast dan tidak disimpan di tempat lain), Kalender, dan Pengingat di Mac kamu dan tidak mengirim apa pun ke mana pun, kecuali panggilan cadangan opsional ke endpoint usage Anthropic bila berkas status line belum ada.
+Pemakaian Claude, aktivitas Claude Code, Kalender, dan Pengingat diproses lokal. NotchPeek membaca `~/.claude` (termasuk pesan terakhir Claude dari task yang selesai, hanya ditampilkan di toast dan tidak disimpan di tempat lain), Kalender, dan Pengingat di Mac kamu, dan tidak pernah mengirimnya ke mana pun.
+
+Permintaan jaringan hanya terjadi untuk fitur opsional yang kamu aktifkan:
+
+- **Waktu Salat:** `api.aladhan.com` menerima kota dan tanggal yang kamu atur di Pengaturan.
+- **Series & anime:** `api.tvmaze.com` dan `graphql.anilist.co` menerima judul yang kamu cari dan ikuti.
+- **Workflow:** `api.github.com` menerima nama repo dan token GitHub kamu (disimpan di Keychain).
+- **Cadangan usage:** endpoint usage Anthropic dipanggil hanya bila berkas status line belum ada.
 
 ## Pemecahan masalah
 
@@ -114,7 +125,7 @@ Semua diproses lokal. NotchPeek membaca `~/.claude` (termasuk pesan terakhir Cla
 | HTTP 429 dari endpoint cadangan | Pakai cara status line di atas; jangan membuka ulang app berulang kali. |
 | Tidak ada toast saat task selesai | `ls ~/.claude/notchpeek-events/` harus menampilkan berkas setelah kamu mengirim prompt. Bila kosong, jalankan lagi `./scripts/install.sh` dan mulai ulang Claude Code. Task di bawah 30 detik dilewati secara default (Pengaturan › Notifikasi). |
 | Notch hilang | Klik ikon gauge di menu bar › *Nyalakan notch*, atau `open NotchPeek.app`. |
-| Gatekeeper memblokir build unduhan | Build dari source, atau `xattr -dr com.apple.quarantine NotchPeek.app` (app ditandatangani ad-hoc, tidak dinotarisasi). |
+| Gatekeeper memblokir app unduhan | Klik kanan `NotchPeek.app` › *Open*, atau `xattr -dr com.apple.quarantine NotchPeek.app`. App ditandatangani ad-hoc, tidak dinotarisasi. Bisa juga build dari source. |
 
 ## Lisensi
 

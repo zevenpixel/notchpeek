@@ -39,6 +39,10 @@ The interface is available in **English and Indonesian**. It follows your macOS 
 - Xcode Command Line Tools (`xcode-select --install`)
 - [Claude Code](https://claude.com/claude-code) installed and logged in (the usage numbers come from it)
 
+## Install
+
+Download `NotchPeek-x.y.z.zip` from the [latest release](https://github.com/zevenpixel/notchpeek/releases/latest), unzip it and move `NotchPeek.app` to Applications. The app is not notarised, so on first launch right-click it and choose *Open* (or see Troubleshooting). Then run `./scripts/install.sh` from this repo to connect it to Claude Code (see below).
+
 ## Build and run
 
 ```bash
@@ -102,7 +106,14 @@ Each item rings only once, and nothing rings during the first 20 seconds after l
 
 ## Privacy
 
-Everything is processed locally. NotchPeek reads `~/.claude` (including the last assistant message of a finished task, shown in the toast and never stored elsewhere), Calendar and Reminders on your Mac and sends nothing anywhere, except the optional fallback call to Anthropic's usage endpoint when the status line file is missing.
+Your Claude usage, Claude Code activity, Calendar and Reminders are processed locally. NotchPeek reads `~/.claude` (including the last assistant message of a finished task, shown in the toast and never stored elsewhere), Calendar and Reminders on your Mac and never sends them anywhere.
+
+Network requests only happen for the optional features you turn on:
+
+- **Prayer Time:** `api.aladhan.com` receives the city and date you set in Settings.
+- **Series & anime:** `api.tvmaze.com` and `graphql.anilist.co` receive the titles you search for and follow.
+- **Workflow:** `api.github.com` receives your repo names and your GitHub token (kept in the Keychain).
+- **Usage fallback:** Anthropic's usage endpoint is called only when the status line file is missing.
 
 ## Troubleshooting
 
@@ -114,7 +125,7 @@ Everything is processed locally. NotchPeek reads `~/.claude` (including the last
 | HTTP 429 from the fallback endpoint | Use the status line method above; avoid reopening the app repeatedly. |
 | No toast when a task finishes | `ls ~/.claude/notchpeek-events/` should list a file after you send a prompt. If empty, rerun `./scripts/install.sh` and restart Claude Code. Tasks under 30 s are skipped by default (Settings › Notifications). |
 | Notch hidden | Click the menu bar gauge icon › *Turn notch on*, or `open NotchPeek.app`. |
-| Gatekeeper blocks a downloaded build | Build from source, or `xattr -dr com.apple.quarantine NotchPeek.app` (the app is ad-hoc signed, not notarised). |
+| Gatekeeper blocks the downloaded app | Right-click `NotchPeek.app` › *Open*, or `xattr -dr com.apple.quarantine NotchPeek.app`. The app is ad-hoc signed, not notarised. You can also build from source. |
 
 ## Project layout
 
@@ -123,8 +134,16 @@ Sources/NotchPeek/
   AppDelegate.swift, main.swift        app lifecycle, menu bar item
   NotchWindowController.swift          borderless panel + notch geometry
   NotchView.swift                      collapsed/expanded UI, agenda timeline
+  NotchTabs.swift                      the tabs of the expanded notch (events, workflow, prayer)
+  NotchNotices.swift                   generic toast content (prayer time, workflow finished/failed)
+  Models.swift                         quota data models
   Mascot.swift                         the "Nano" robot
   L10n.swift                           English / Indonesian UI strings
+  SettingsStore.swift                  persisted settings (tab switches, repos, followed shows)
+  SettingsView.swift                   Settings window, five tabs
+  PrayerService.swift, PrayerTimeView.swift   prayer times (Aladhan) and the Prayer Time tab
+  SeriesService.swift                  series and anime episodes (TVMaze, AniList)
+  WorkflowService.swift, WorkflowView.swift   GitHub Actions runs and the Workflow tab
   StatuslineUsageService.swift         reads ~/.claude/notchpeek-usage.json
   RemoteUsageService.swift             unofficial endpoint (fallback)
   LocalUsageService.swift              local JSONL logs
