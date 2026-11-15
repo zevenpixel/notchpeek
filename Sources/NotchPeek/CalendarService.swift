@@ -14,6 +14,7 @@ struct MeetingInfo: Equatable, Identifiable {
     let calendarName: String
     var color: Color      // color per meeting (see CalendarStore.meetingPalette)
     let attendeeCount: Int
+    var isEpisode = false     // a series/anime episode from SeriesStore, not a calendar meeting
 
     func isOngoing(at now: Date) -> Bool { start <= now && end > now }
     func minutesUntilStart(at now: Date) -> Int { max(1, Int(ceil(start.timeIntervalSince(now) / 60))) }

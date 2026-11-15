@@ -20,10 +20,11 @@ Notch macOS yang menampilkan **quota Claude** (sesi 5 jam dan mingguan), **meeti
   - Pengingat tampil sebagai lonceng di baris bawah. Klik untuk melihat dan menandainya **Selesai**.
   - Garis oranye transparan menandai waktu sekarang. Panah kiri/kanan menggeser jendela 2 jam.
 - **Notifikasi Claude Code:** saat task selesai, notch menurunkan toast (project, durasi, pesan terakhir) dengan tombol **Buka terminal**. Bila Claude menunggu izin, toast kuning tetap tampil sampai dijawab. Di notch collapsed, sisi kiri menampilkan spinner dan nama tool yang sedang dipakai Claude (Edit, Bash, Baca, Cari...) saat bekerja, centang saat selesai, dan lonceng saat butuh kamu. Lompat ke terminal mendukung iTerm2 (tab yang tepat) dan IDE JetBrains seperti WebStorm (aplikasi dibawa ke depan).
-- **Tab di notch expanded:** Events & Reminders, plus tab opsional **Waktu Salat** dan **Workflow**, masing-masing punya switch aktif/nonaktif di Pengaturan.
+- **Tab di notch expanded:** Events & Reminders, plus tab opsional **Workflow** dan **Waktu Salat**, masing-masing punya switch aktif/nonaktif di Pengaturan.
 - **Waktu Salat:** jadwal salat harian untuk kota yang diatur di Pengaturan, dengan toast hitung mundur saat waktu salat masuk.
 - **Workflow:** memantau GitHub Actions untuk repo pilihanmu (token disimpan di Keychain) dan menampilkan toast saat run selesai atau gagal.
-- **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari empat tab: *Umum* (bahasa, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Waktu Salat*, dan *Workflow*.
+- **Series & anime:** ikuti judul di Pengaturan (data dari TVMaze dan AniList, tanpa API key), lalu episode yang tayang hari ini muncul di timeline Events & Reminders, ditandai *akan tayang* atau *siap ditonton* sesuai jam tayang.
+- **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari lima tab: *Umum* (bahasa, buka saat login, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Series & Anime*, *Workflow*, dan *Waktu Salat*.
 - Maskot **Nano**, robot bergaya 3D yang mata dan cahayanya mengikuti status (online, memuat, cache/pemakaian tinggi, offline).
 - **Ikon power** (kanan atas saat expanded) menyembunyikan notch. Nyalakan lagi lewat ikon menu bar atau buka ulang app.
 - Mac tanpa notch memakai notch virtual selebar 190 pt di tengah atas layar.

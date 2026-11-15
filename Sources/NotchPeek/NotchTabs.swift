@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Tabs shown above the agenda area in the expanded notch.
 enum NotchTab: CaseIterable, Identifiable {
-    case events, prayer, workflow
+    case events, workflow, prayer
 
     var id: Self { self }
 

@@ -56,12 +56,15 @@ final class SettingsStore: ObservableObject {
     private static let tzKey = "prayer.tz"
     private static let loginKey = "github.login"
     private static let reposKey = "workflow.repos"
+    private static let showsKey = "series.followed"
     private static let tokenAccount = "github-token"
 
     @Published private(set) var place: SavedPlace?
     @Published private(set) var githubLogin: String?
     /// "owner/name" repos whose GitHub Actions runs the Workflow tab follows.
     @Published private(set) var repos: [String] = []
+    /// Series and anime whose new episodes show up in the Events & Reminders agenda.
+    @Published private(set) var followedShows: [FollowedShow] = []
 
     private let defaults = UserDefaults.standard
 
@@ -76,6 +79,26 @@ final class SettingsStore: ObservableObject {
         // Only trust the stored login if the token is still in the Keychain.
         if Keychain.get(account: Self.tokenAccount) != nil { githubLogin = defaults.string(forKey: Self.loginKey) }
         repos = defaults.stringArray(forKey: Self.reposKey) ?? []
+        if let data = defaults.data(forKey: Self.showsKey), let shows = try? JSONDecoder().decode([FollowedShow].self, from: data) {
+            followedShows = shows
+        }
+    }
+
+    // MARK: Series & anime
+
+    func follow(_ show: FollowedShow) {
+        guard !followedShows.contains(show) else { return }
+        followedShows.append(show)
+        saveShows()
+    }
+
+    func unfollow(_ show: FollowedShow) {
+        followedShows.removeAll { $0 == show }
+        saveShows()
+    }
+
+    private func saveShows() {
+        defaults.set(try? JSONEncoder().encode(followedShows), forKey: Self.showsKey)
     }
 
     /// The saved GitHub token, for the workflow service. Never log it.

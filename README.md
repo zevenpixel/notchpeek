@@ -20,10 +20,11 @@ A macOS notch app that shows your **Claude usage limits** (5-hour session and we
   - Reminders appear as bell markers on a row below. Click one to see it and mark it **Done**.
   - A translucent orange line marks the current time. Use the arrows to move the window by 2 hours.
 - **Claude Code notifications:** when a task finishes the notch drops a toast (project, duration, last message) with an **Open terminal** button. When Claude is waiting for a permission, a persistent amber toast appears. On the collapsed notch the left side shows a spinner with the name of the tool Claude is using (Edit, Bash, Read, Search...) while it works, a check mark when done, and a bell when it needs you. Terminal jump supports iTerm2 (exact tab) and JetBrains IDEs such as WebStorm (brings the app forward).
-- **Tabs in the expanded notch:** Events & Reminders, plus optional **Prayer Time** and **Workflow** tabs, each with its own on/off switch in Settings.
+- **Tabs in the expanded notch:** Events & Reminders, plus optional **Workflow** and **Prayer Time** tabs, each with its own on/off switch in Settings.
 - **Prayer Time:** daily prayer schedule for the city you set in Settings, with a countdown toast when a prayer time arrives.
 - **Workflow:** follows GitHub Actions runs for the repos you choose (token kept in the Keychain) and shows a toast when a run finishes or fails.
-- **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in four tabs: *General* (language, Calendar/Reminders access status), *Notifications* (Claude Code options, per-event sounds, test toasts), *Prayer Time* and *Workflow*.
+- **Series & anime:** follow shows in Settings (data from TVMaze and AniList, no API key) and today's episodes appear on the Events & Reminders timeline, marked *upcoming* or *ready* by air time.
+- **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in five tabs: *General* (language, launch at login, Calendar/Reminders access status), *Notifications* (Claude Code options, per-event sounds, test toasts), *Series & Anime*, *Workflow* and *Prayer Time*.
 - **Nano**, a small 3D-style robot mascot whose eyes and glow follow the app state (online, loading, cache/high usage, offline).
 - **Power icon** (top right when expanded) hides the notch. Bring it back from the menu bar icon or by reopening the app.
 - Works on Macs without a notch (uses a virtual 190 pt notch at top centre).

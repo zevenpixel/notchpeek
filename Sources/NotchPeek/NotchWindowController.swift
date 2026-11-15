@@ -45,6 +45,7 @@ final class NotchWindowController {
     private let activity: ClaudeActivityStore
     private let prayer: PrayerStore
     private let workflow: WorkflowStore
+    private let series: SeriesStore
     private let panel: NSPanel
     private var cancellables = Set<AnyCancellable>()
     private var shrinkTask: Task<Void, Never>?
@@ -56,13 +57,14 @@ final class NotchWindowController {
     var onOpenSettings: (() -> Void)?
 
     init(store: UsageStore, calendar: CalendarStore, reminders: ReminderStore, activity: ClaudeActivityStore,
-         prayer: PrayerStore, workflow: WorkflowStore) {
+         prayer: PrayerStore, workflow: WorkflowStore, series: SeriesStore) {
         self.store = store
         self.calendar = calendar
         self.reminders = reminders
         self.activity = activity
         self.prayer = prayer
         self.workflow = workflow
+        self.series = series
         let screen = NotchGeometry.preferredScreen() ?? NSScreen.screens[0]
         geometry = NotchGeometry(screen: screen)
 
@@ -76,7 +78,7 @@ final class NotchWindowController {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isMovable = false
 
-        let host = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, prayer: prayer, workflow: workflow, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
+        let host = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, prayer: prayer, workflow: workflow, series: series, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
         panel.contentView = host
 
         // Window size: expanded > toast > collapsed.
@@ -164,7 +166,7 @@ final class NotchWindowController {
     func screenParametersChanged() {
         guard let screen = NotchGeometry.preferredScreen() else { return }
         geometry = NotchGeometry(screen: screen)
-        panel.contentView = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, prayer: prayer, workflow: workflow, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
+        panel.contentView = NSHostingView(rootView: NotchView(store: store, calendar: calendar, reminders: reminders, activity: activity, prayer: prayer, workflow: workflow, series: series, geometry: geometry, onOpenSettings: { [weak self] in self?.onOpenSettings?() }))
         applyFrame(expanded: store.isExpanded, toast: activity.toast)
         if isVisible { panel.orderFrontRegardless() }
     }

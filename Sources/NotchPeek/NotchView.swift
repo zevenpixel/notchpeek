@@ -706,15 +706,28 @@ struct AgendaCard: View {
     }
 
     private func header(now: Date, w0: Double, span: Double) -> some View {
-        let remaining = meetings.filter { $0.end > now }.count
+        let remaining = meetings.filter { !$0.isEpisode && $0.end > now }.count
+        let hasMeetings = meetings.contains { !$0.isEpisode }
+        let episodesUpcoming = meetings.filter { $0.isEpisode && $0.start > now }.count
+        let episodesReady = meetings.filter { $0.isEpisode && $0.start <= now }.count
         let overdueCount = reminders.filter { $0.isOverdue(at: now) }.count
         return HStack(spacing: 5) {
             Text(L10n.t("Hari ini", "Today"))
                 .font(.system(size: 9.5, weight: .bold))
-            if !meetings.isEmpty {
+            if hasMeetings {
                 Text(L10n.t("· \(remaining) meeting lagi", "· \(remaining) \(remaining == 1 ? "meeting" : "meetings") left"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.white.opacity(0.5))
+            }
+            if episodesUpcoming > 0 {
+                Text(L10n.t("· \(episodesUpcoming) episode akan tayang", "· \(episodesUpcoming) \(episodesUpcoming == 1 ? "episode" : "episodes") upcoming"))
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+            if episodesReady > 0 {
+                Text(L10n.t("· \(episodesReady) episode siap ditonton", "· \(episodesReady) \(episodesReady == 1 ? "episode" : "episodes") ready"))
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(LinkStatus.live.color)
             }
             if !reminders.isEmpty {
                 Text(L10n.t("· \(reminders.count) pengingat", "· \(reminders.count) \(reminders.count == 1 ? "reminder" : "reminders")"))
@@ -942,8 +955,10 @@ struct AgendaCard: View {
         let ongoing = m.isOngoing(at: now)
         let past = m.end <= now
         let minutes = m.minutesUntilStart(at: now)
-        let status = ongoing ? L10n.t("Sekarang, sisa \(m.minutesRemaining(at: now)) mnt", "Now, \(m.minutesRemaining(at: now)) min left")
-                             : (past ? L10n.t("Selesai", "Done") : L10n.t("Dimulai dalam \(m.untilText(at: now))", "Starts in \(m.untilText(at: now))"))
+        let status = m.isEpisode && m.start <= now ? L10n.t("Siap ditonton", "Ready to watch") : ongoing ? L10n.t("Sekarang, sisa \(m.minutesRemaining(at: now)) mnt", "Now, \(m.minutesRemaining(at: now)) min left")
+                             : (past ? L10n.t("Selesai", "Done")
+                                     : m.isEpisode ? L10n.t("Tayang dalam \(m.untilText(at: now))", "Airs in \(m.untilText(at: now))")
+                                                   : L10n.t("Dimulai dalam \(m.untilText(at: now))", "Starts in \(m.untilText(at: now))"))
         var parts = [status]
         if let place = m.provider ?? m.location { parts.append(place) }
         if m.attendeeCount > 0 { parts.append(L10n.t("\(m.attendeeCount) peserta", "\(m.attendeeCount) attendees")) }
@@ -1085,6 +1100,7 @@ struct NotchView: View {
     @ObservedObject var activity: ClaudeActivityStore
     let prayer: PrayerStore
     let workflow: WorkflowStore
+    @ObservedObject var series: SeriesStore
     let geometry: NotchGeometry
     var onOpenSettings: () -> Void = {}
     @State private var tab: NotchTab = .events
@@ -1265,7 +1281,7 @@ struct NotchView: View {
 
                     switch activeTab {
                     case .events:
-                        AgendaCard(meetings: calendar.today, denied: calendar.denied,
+                        AgendaCard(meetings: (calendar.today + series.today).sorted { $0.start < $1.start }, denied: calendar.denied,
                                    meetingsNoAccess: !calendar.authorized,
                                    reminders: reminders.today, remindersDenied: !reminders.authorized, remindersNote: reminders.note,
                                    onRetryReminders: { reminders.requestAccess() },

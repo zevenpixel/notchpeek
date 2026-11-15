@@ -14,11 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsStore()
     private lazy var prayer = PrayerStore(settings: settings)
     private lazy var workflow = WorkflowStore(settings: settings)
+    private lazy var series = SeriesStore(settings: settings)
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity,
-                                           prayer: prayer, workflow: workflow)
+                                           prayer: prayer, workflow: workflow, series: series)
         store.start()
         calendar.onAccessResolved = { [weak self] in self?.reminders.requestAccess() }
         reminders.start()
@@ -28,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workflow.onNotice = { [weak self] in self?.activity.postNotice($0) }
         prayer.start()
         workflow.start()
+        series.start()
         alerts = AlertSoundScheduler(calendar: calendar, reminders: reminders)
         alerts?.start()
         setupStatusItem()
@@ -238,6 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsView(
                 store: settings,
+                series: series,
                 activity: activity,
                 onTestNotice: { [weak self] in self?.activity.postNotice($0) },
                 onLanguageChange: { [weak self] in

@@ -1,9 +1,11 @@
 import SwiftUI
 import EventKit
+import ServiceManagement
 
-/// Settings window content, in tabs: General, Notifications, Prayer Time, Workflow.
+/// Settings window content, in tabs: General, Notifications, Series, Workflow, Prayer Time.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
+    @ObservedObject var series: SeriesStore
     @ObservedObject var activity: ClaudeActivityStore
     @AppStorage(SettingsStore.prayerTabKey) private var prayerTabOn = true
     @AppStorage(SettingsStore.workflowTabKey) private var workflowTabOn = true
@@ -13,6 +15,8 @@ struct SettingsView: View {
     var onOpenRemindersAccess: () -> Void = {}
 
     @State private var language = L10n.setting
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchError: String?
 
     @State private var cityQuery = ""
     @State private var cityError: String?
@@ -21,6 +25,11 @@ struct SettingsView: View {
     @State private var token = ""
     @State private var githubError: String?
     @State private var connecting = false
+
+    @State private var showQuery = ""
+    @State private var showResults: [ShowSearchResult] = []
+    @State private var showError: String?
+    @State private var searchingShows = false
 
     @State private var repoQuery = ""
     @State private var repoError: String?
@@ -31,8 +40,9 @@ struct SettingsView: View {
             TabView {
                 generalTab.tabItem { Label(L10n.t("Umum", "General"), systemImage: "gearshape") }
                 notificationsTab.tabItem { Label(L10n.t("Notifikasi", "Notifications"), systemImage: "bell") }
-                prayerTab.tabItem { Label(L10n.t("Waktu Salat", "Prayer Time"), systemImage: "moon.stars") }
+                seriesTab.tabItem { Label("Series & Anime", systemImage: "play.rectangle") }
                 workflowTab.tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
+                prayerTab.tabItem { Label(L10n.t("Waktu Salat", "Prayer Time"), systemImage: "moon.stars") }
             }
             .padding(.top, 18)       // keeps the tab strip away from the title bar
             .padding(.horizontal, 12)
@@ -63,6 +73,21 @@ struct SettingsView: View {
                 .onChange(of: language) { new in
                     L10n.setting = new
                     onLanguageChange()
+                }
+            }
+            Section {
+                Toggle(L10n.t("Buka NotchPeek saat login", "Open NotchPeek at login"), isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { on in
+                        do {
+                            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                            launchError = nil
+                        } catch {
+                            launchError = error.localizedDescription
+                            launchAtLogin = SMAppService.mainApp.status == .enabled
+                        }
+                    }
+                if let launchError {
+                    Text(launchError).font(.caption).foregroundStyle(.red)
                 }
             }
             Section(L10n.t("Izin akses", "Access")) {
@@ -105,6 +130,86 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .padding(.top, 12)
+    }
+
+    private var seriesTab: some View {
+        Form {
+            Section(L10n.t("Diikuti", "Following")) {
+                if store.followedShows.isEmpty {
+                    Text(L10n.t("Belum ada. Cari judul di bawah, episode barunya akan muncul di tab Acara & Pengingat.",
+                                "Nothing yet. Search below and new episodes will show up in the Events & Reminders tab."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(store.followedShows) { show in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(show.title)
+                            Text(nextEpisodeText(show)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(show.source.badge).font(.caption2).foregroundStyle(.secondary)
+                        Button(role: .destructive) { store.unfollow(show) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                }
+            }
+            Section(L10n.t("Cari judul", "Find a title")) {
+                HStack {
+                    TextField(L10n.t("Judul", "Title"), text: $showQuery, prompt: Text(L10n.t("mis. Severance, Frieren", "e.g. Severance, Frieren")))
+                        .onSubmit(searchShows)
+                    Button(L10n.t("Cari", "Search"), action: searchShows)
+                        .disabled(searchingShows || showQuery.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if searchingShows { ProgressView().controlSize(.small) }
+                }
+                ForEach(showResults) { result in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(result.show.title)
+                            Text([result.show.source.badge, result.detail].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if store.followedShows.contains(result.show) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        } else {
+                            Button(L10n.t("Ikuti", "Follow")) { store.follow(result.show) }
+                        }
+                    }
+                }
+                if let showError { Text(showError).font(.caption).foregroundStyle(.red) }
+                Text(L10n.t("Data dari TVMaze (series) dan AniList (anime). Jam tayang mengikuti zona waktumu.",
+                            "Data from TVMaze (series) and AniList (anime). Air times follow your time zone."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .padding(.top, 12)
+    }
+
+    private func nextEpisodeText(_ show: FollowedShow) -> String {
+        guard let ep = series.next(for: show) else { return L10n.t("Belum ada jadwal episode baru", "No upcoming episode scheduled") }
+        let f = DateFormatter()
+        f.locale = L10n.locale
+        f.dateFormat = "EEE d MMM, HH:mm"
+        return "\(ep.label) · \(f.string(from: ep.air))"
+    }
+
+    private func searchShows() {
+        let text = showQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        searchingShows = true
+        showError = nil
+        Task {
+            defer { searchingShows = false }
+            do {
+                showResults = try await SeriesAPI.search(text)
+                if showResults.isEmpty { showError = L10n.t("Judul tidak ditemukan.", "No titles found.") }
+            } catch let failure as SeriesAPI.Failure {
+                showError = failure.message
+            } catch {
+                showError = error.localizedDescription
+            }
+        }
     }
 
     private var prayerTab: some View {
