@@ -131,7 +131,7 @@ enum SeriesAPI {
 
     private static func seriesEpisodes(_ show: FollowedShow, since: Date) async throws -> [EpisodeInfo] {
         var comps = URLComponents(string: "https://api.tvmaze.com/shows/\(show.remoteID)")!
-        comps.percentEncodedQuery = "embed[]=previousepisode&embed[]=nextepisode"
+        comps.percentEncodedQuery = "embed%5B%5D=previousepisode&embed%5B%5D=nextepisode"
         guard let data = try await get(comps.url!),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let embedded = root["_embedded"] as? [String: Any] else { return [] }
