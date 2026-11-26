@@ -4,16 +4,21 @@ import SwiftUI
 struct PrayerTimeView: View {
     @ObservedObject var store: PrayerStore
 
-    private let accent = Color(red: 0.35, green: 0.95, blue: 0.80)
-    private let accent2 = Color(red: 0.45, green: 0.60, blue: 1.00)
+    private let accent = PrayerBackground.gold
+    private let accent2 = Color(red: 0.62, green: 0.50, blue: 0.22)
     private let dot: CGFloat = 11
 
     private var gradient: LinearGradient {
         LinearGradient(colors: [accent, accent2], startPoint: .leading, endPoint: .trailing)
     }
 
+    private var cardBackground: some View {
+        PrayerBackground(patternOpacity: 0.16)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(accent.opacity(0.55), lineWidth: 1))
+    }
+
     var body: some View {
-        TabCard {
+        TabCard(background: AnyView(cardBackground)) {
             if let snap = store.snapshot {
                 VStack(alignment: .leading, spacing: 16) {
                     header(snap)
@@ -75,7 +80,7 @@ struct PrayerTimeView: View {
                 let past = i < snap.nextIndex
                 VStack(spacing: 3) {
                     ZStack {
-                        Circle().fill(Color.black)
+                        Circle().fill(PrayerBackground.emerald)
                         if isNext {
                             Circle().fill(accent.opacity(0.25))
                             Circle().stroke(accent, lineWidth: 2)

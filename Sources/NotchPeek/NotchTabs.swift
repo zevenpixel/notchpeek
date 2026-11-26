@@ -61,6 +61,7 @@ struct NotchTabBar: View {
 
 /// Frame shared by the Prayer Time and Workflow tabs.
 struct TabCard<Content: View>: View {
+    var background = AnyView(Color.white.opacity(0.07))
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -68,6 +69,30 @@ struct TabCard<Content: View>: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(height: NotchGeometry.meetingCardHeight)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.07)))
+            .background(background.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+    }
+}
+
+/// Empty state shared by the tabs: a tinted icon tile, a title and one line of explanation.
+struct TabEmptyState: View {
+    let symbol: String      // SF Symbol name
+    let tint: Color
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tint.opacity(0.17)))
+                .padding(.bottom, 4)
+            Text(title).font(.system(size: 12, weight: .bold))
+            Text(text)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.55))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

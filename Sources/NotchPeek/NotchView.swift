@@ -1007,82 +1007,16 @@ struct AgendaCard: View {
     }
 }
 
-/// Calendar illustration for the empty state: a calendar sheet with a badge (checkmark or lock) and a soft sparkle.
-struct EmptyAgendaIllustration: View {
-    let tint: Color
-    let symbol: String      // SF Symbol name for the badge
-
-    var body: some View {
-        let sheet = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        ZStack {
-            // Soft glow behind
-            Circle()
-                .fill(RadialGradient(colors: [tint.opacity(0.38), tint.opacity(0)],
-                                     center: .center, startRadius: 0, endRadius: 46))
-                .frame(width: 92, height: 92)
-                .offset(y: 2)
-
-            // Calendar sheet with a colored ribbon on top
-            ZStack(alignment: .top) {
-                Rectangle().fill(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.07)],
-                                                startPoint: .top, endPoint: .bottom))
-                Rectangle().fill(tint.opacity(0.5)).frame(height: 15)
-            }
-            .frame(width: 52, height: 54)
-            .clipShape(sheet)
-            .overlay(sheet.stroke(Color.white.opacity(0.16), lineWidth: 1))
-            .offset(y: 1)
-
-            // Two binder rings
-            HStack(spacing: 20) {
-                Capsule().fill(Color.white.opacity(0.85)).frame(width: 4, height: 11)
-                Capsule().fill(Color.white.opacity(0.85)).frame(width: 4, height: 11)
-            }
-            .offset(y: -25.5)
-
-            // Badge
-            Circle()
-                .fill(tint.opacity(0.2))
-                .overlay(Circle().stroke(tint.opacity(0.9), lineWidth: 1.4))
-                .frame(width: 25, height: 25)
-                .overlay(
-                    Image(systemName: symbol)
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundStyle(tint)
-                )
-                .offset(y: 10)
-
-            // Sparkle
-            Image(systemName: "sparkle")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(tint)
-                .offset(x: 30, y: -15)
-            Image(systemName: "sparkle")
-                .font(.system(size: 6, weight: .bold))
-                .foregroundStyle(tint.opacity(0.8))
-                .offset(x: -31, y: 7)
-        }
-        .frame(width: 80, height: 80)
-        .scaleEffect(0.8)
-        .frame(width: 66, height: 64)
-    }
-}
-
 /// Shown when there are no meetings or reminders today, or Calendar/Reminders access hasn't been granted.
 struct MeetingEmptyCard: View {
     let denied: Bool
 
     var body: some View {
-        VStack(spacing: 4) {
-            EmptyAgendaIllustration(tint: denied ? ClaudePalette.waiting : ClaudePalette.done,
-                                    symbol: denied ? "lock.fill" : "checkmark")
-            Text(denied ? L10n.t("Izin belum diberikan", "Access not granted") : L10n.t("Hari ini kosong", "Nothing today"))
-                .font(.system(size: 12.5, weight: .semibold))
-            Text(denied ? L10n.t("Menu bar › Izin Kalender… / Izin Pengingat…", "Menu bar › Calendar Access… / Reminders Access…") : L10n.t("Tidak ada meeting atau pengingat.", "No meetings or reminders."))
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.5))
-        }
-        .frame(maxWidth: .infinity)
+        TabEmptyState(symbol: denied ? "lock.fill" : "calendar",
+                      tint: denied ? ClaudePalette.waiting : ClaudePalette.done,
+                      title: denied ? L10n.t("Izin belum diberikan", "Access not granted") : L10n.t("Hari ini kosong", "Nothing today"),
+                      text: denied ? L10n.t("Menu bar › Izin Kalender… / Izin Pengingat…", "Menu bar › Calendar Access… / Reminders Access…")
+                                   : L10n.t("Tidak ada meeting atau pengingat.", "No meetings or reminders."))
         .frame(height: NotchGeometry.meetingCardHeight)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

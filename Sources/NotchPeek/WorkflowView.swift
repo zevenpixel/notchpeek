@@ -194,19 +194,9 @@ struct WorkflowView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.08)))
-                .padding(.bottom, 4)
-            Text(L10n.t("Belum ada riwayat", "No history yet")).font(.system(size: 12, weight: .bold))
-            Text(L10n.t("Run yang sudah selesai akan muncul di sini.", "Finished runs will show up here."))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.55))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        TabEmptyState(symbol: "clock.arrow.circlepath", tint: amber,
+                      title: L10n.t("Belum ada riwayat", "No history yet"),
+                      text: L10n.t("Run yang sudah selesai akan muncul di sini.", "Finished runs will show up here."))
     }
 
     private func stepBar(_ steps: RunSteps) -> some View {

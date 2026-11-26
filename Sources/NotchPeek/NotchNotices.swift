@@ -18,7 +18,7 @@ struct NoticeInfo: Equatable {
 
     var color: Color {
         switch style {
-        case .prayer:          return Color(red: 0.91, green: 0.77, blue: 0.41)    // gold
+        case .prayer:          return PrayerBackground.gold
         case .workflowSuccess: return ClaudePalette.done
         case .workflowFailed:  return Color(red: 1.00, green: 0.35, blue: 0.40)
         }
@@ -169,16 +169,7 @@ struct NoticeToastView: View {
                     .offset(x: 10, y: -6)
             }
         } else {
-            ZStack {
-                LinearGradient(stops: [.init(color: Color(red: 0.06, green: 0.30, blue: 0.22), location: 0),
-                                       .init(color: Color(red: 0.03, green: 0.16, blue: 0.12), location: 0.7),
-                                       .init(color: Color(red: 0.02, green: 0.13, blue: 0.10), location: 1)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                EightPointStars()
-                    .stroke(color.opacity(0.22), lineWidth: 0.8)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing))
-            }
+            PrayerBackground(patternOpacity: 0.22)
         }
     }
 
@@ -238,6 +229,27 @@ struct NoticeToastView: View {
             }
         }
         .frame(height: 3)
+    }
+}
+
+/// Prayer theme (toast and Prayer Time tab): emerald with an eight-point star pattern that fades out to the left.
+struct PrayerBackground: View {
+    static let gold = Color(red: 0.91, green: 0.77, blue: 0.41)
+    static let emerald = Color(red: 0.03, green: 0.18, blue: 0.13)
+
+    let patternOpacity: Double
+
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [.init(color: Color(red: 0.06, green: 0.30, blue: 0.22), location: 0),
+                                   .init(color: Color(red: 0.03, green: 0.16, blue: 0.12), location: 0.7),
+                                   .init(color: Color(red: 0.02, green: 0.13, blue: 0.10), location: 1)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            EightPointStars()
+                .stroke(Self.gold.opacity(patternOpacity), lineWidth: 0.8)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing))
+        }
     }
 }
 
