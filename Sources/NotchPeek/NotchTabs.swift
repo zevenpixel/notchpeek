@@ -4,13 +4,14 @@ import SwiftUI
 
 /// Tabs shown above the agenda area in the expanded notch.
 enum NotchTab: CaseIterable, Identifiable {
-    case events, workflow, prayer
+    case events, workflow, status, prayer
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .events:   return L10n.t("Acara & Pengingat", "Events & Reminders")
+        case .events:   return "Agenda"
+        case .status:   return "Status"
         case .prayer:   return L10n.t("Waktu Salat", "Prayer Time")
         case .workflow: return L10n.t("Workflow", "Workflow")
         }
@@ -19,6 +20,7 @@ enum NotchTab: CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .events:   return "calendar.badge.clock"
+        case .status:   return "waveform.path.ecg"
         case .prayer:   return "moon.stars.fill"
         case .workflow: return "bolt.horizontal.circle.fill"
         }
@@ -59,7 +61,7 @@ struct NotchTabBar: View {
 
 // MARK: - Shared card
 
-/// Frame shared by the Prayer Time and Workflow tabs.
+/// Frame shared by the Prayer Time, Workflow and Status tabs.
 struct TabCard<Content: View>: View {
     var background = AnyView(Color.white.opacity(0.07))
     @ViewBuilder var content: Content

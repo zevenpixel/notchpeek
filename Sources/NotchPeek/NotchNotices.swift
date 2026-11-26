@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Content of a generic notification toast (prayer time, workflow finished). Shown through the same toast queue as Claude's.
 struct NoticeInfo: Equatable {
-    enum Style { case prayer, workflowSuccess, workflowFailed }
+    enum Style { case prayer, workflowSuccess, workflowFailed, serviceDown, serviceUp }
 
     let style: Style
     let title: String
@@ -13,14 +13,27 @@ struct NoticeInfo: Equatable {
     let valueCaption: String
 
     /// Identifies the notification type; a newer one of the same type replaces the older.
-    var key: String { style == .prayer ? "prayer" : "workflow" }
-    var sound: SoundCenter.Kind { style == .prayer ? .prayer : .workflow }
+    var key: String {
+        switch style {
+        case .prayer:                          return "prayer"
+        case .workflowSuccess, .workflowFailed: return "workflow"
+        case .serviceDown:                     return "service-down"
+        case .serviceUp:                       return "service-up"
+        }
+    }
+    var sound: SoundCenter.Kind {
+        switch style {
+        case .prayer:                          return .prayer
+        case .workflowSuccess, .workflowFailed: return .workflow
+        case .serviceDown, .serviceUp:         return .service
+        }
+    }
 
     var color: Color {
         switch style {
         case .prayer:          return PrayerBackground.gold
-        case .workflowSuccess: return ClaudePalette.done
-        case .workflowFailed:  return Color(red: 1.00, green: 0.35, blue: 0.40)
+        case .workflowSuccess, .serviceUp: return ClaudePalette.done
+        case .workflowFailed, .serviceDown: return Color(red: 1.00, green: 0.35, blue: 0.40)
         }
     }
 
@@ -28,6 +41,8 @@ struct NoticeInfo: Equatable {
         switch style {
         case .prayer:          return "moon.stars.fill"
         case .workflowSuccess: return "checkmark"
+        case .serviceUp:       return "arrow.up"
+        case .serviceDown:     return "arrow.down"
         case .workflowFailed:  return "xmark"
         }
     }
@@ -37,6 +52,7 @@ struct NoticeInfo: Equatable {
         switch style {
         case .prayer:          return nil
         case .workflowSuccess: return "checkmark.seal.fill"
+        case .serviceUp, .serviceDown: return "waveform.path.ecg"
         case .workflowFailed:  return "exclamationmark.octagon.fill"
         }
     }
@@ -45,6 +61,7 @@ struct NoticeInfo: Equatable {
         switch style {
         case .prayer:          return "clock"
         case .workflowSuccess: return "arrow.triangle.branch"
+        case .serviceUp, .serviceDown: return "waveform.path.ecg"
         case .workflowFailed:  return "exclamationmark.triangle.fill"
         }
     }
@@ -59,6 +76,18 @@ struct NoticeInfo: Equatable {
                           detail: L10n.t("Berikutnya Maghrib 17.58 · 2j 42m lagi", "Next: Maghrib 17:58 · in 2h 42m"),
                           value: L10n.t("15.16", "15:16"),
                           valueCaption: "WIB")
+    }
+
+    static var serviceDownSample: NoticeInfo {
+        NoticeInfo(style: .serviceDown, title: L10n.t("Website down", "Website down"), subtitle: "Uptime Kuma",
+                   detail: L10n.t("Uptime 24 jam: 97.4%", "24h uptime: 97.4%"),
+                   value: L10n.t("14.32", "14:32"), valueCaption: L10n.t("sejak", "since"))
+    }
+
+    static var serviceUpSample: NoticeInfo {
+        NoticeInfo(style: .serviceUp, title: L10n.t("Website pulih", "Website is back up"), subtitle: "Uptime Kuma",
+                   detail: L10n.t("Uptime 24 jam: 97.4%", "24h uptime: 97.4%"),
+                   value: "6m", valueCaption: L10n.t("sempat down", "was down"))
     }
 
     static var workflowSuccessSample: NoticeInfo {

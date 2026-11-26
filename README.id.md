@@ -20,11 +20,12 @@ Notch macOS yang menampilkan **quota Claude** (sesi 5 jam dan mingguan), **meeti
   - Pengingat tampil sebagai lonceng di baris bawah. Klik untuk melihat dan menandainya **Selesai**.
   - Garis oranye transparan menandai waktu sekarang. Panah kiri/kanan menggeser jendela 2 jam.
 - **Notifikasi Claude Code:** saat task selesai, notch menurunkan toast (project, durasi, pesan terakhir) dengan tombol **Buka terminal**. Bila Claude menunggu izin, toast kuning tetap tampil sampai dijawab. Di notch collapsed, sisi kiri menampilkan spinner dan nama tool yang sedang dipakai Claude (Edit, Bash, Baca, Cari...) saat bekerja, centang saat selesai, dan lonceng saat butuh kamu. Lompat ke terminal mendukung iTerm2 (tab yang tepat) dan IDE JetBrains seperti WebStorm (aplikasi dibawa ke depan).
-- **Tab di notch expanded:** Events & Reminders, plus tab opsional **Workflow** dan **Waktu Salat**, masing-masing punya switch aktif/nonaktif di Pengaturan.
+- **Tab di notch expanded:** Agenda (acara & pengingat), plus tab opsional **Workflow**, **Status**, dan **Waktu Salat**, masing-masing punya switch aktif/nonaktif di Pengaturan.
 - **Waktu Salat:** jadwal salat harian untuk kota yang diatur di Pengaturan, dengan toast hitung mundur saat waktu salat masuk.
 - **Workflow:** memantau GitHub Actions untuk repo pilihanmu (token disimpan di Keychain) dan menampilkan toast saat run selesai atau gagal. Tab menampilkan run yang aktif dan dua run selesai terakhir, masing-masing bisa dihapus.
-- **Series & anime:** ikuti judul di Pengaturan (data dari TVMaze dan AniList, tanpa API key), lalu episode yang tayang hari ini muncul di timeline Events & Reminders, ditandai *akan tayang* atau *siap ditonton* sesuai jam tayang.
-- **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari lima tab: *Umum* (bahasa, buka saat login, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Series & Anime*, *Workflow*, dan *Waktu Salat*.
+- **Status:** menampilkan monitor di status page [Uptime Kuma](https://github.com/louislam/uptime-kuma) (alamatnya diisi di Pengaturan) dan menampilkan toast saat layanan down atau pulih. Untuk Kuma yang hanya terbuka di `localhost` server, isi tujuan SSH dan NotchPeek menjaga tunnel tetap terbuka selama berjalan (hanya login dengan key).
+- **Series & anime:** ikuti judul di Pengaturan (data dari TVMaze dan AniList, tanpa API key), lalu episode yang tayang hari ini muncul di timeline Agenda, ditandai *akan tayang* atau *siap ditonton* sesuai jam tayang.
+- **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari enam tab: *Umum* (bahasa, buka saat login, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Series*, *Workflow*, *Status*, dan *Salat*.
 - Maskot **Nano**, robot bergaya 3D yang mata dan cahayanya mengikuti status (online, memuat, cache/pemakaian tinggi, offline).
 - **Ikon power** (kanan atas saat expanded) menyembunyikan notch. Nyalakan lagi lewat ikon menu bar atau buka ulang app.
 - Mac tanpa notch memakai notch virtual selebar 190 pt di tengah atas layar.
@@ -76,7 +77,7 @@ Satu pemasang menyiapkan semua yang dibutuhkan NotchPeek di Claude Code (kuota, 
 Cadangan, hanya bila berkas di atas belum ada:
 
 1. **Endpoint usage tidak resmi** (`RemoteUsageService.swift`), memakai token OAuth Claude Code dari Keychain (`Claude Code-credentials`, dibaca lewat `/usr/bin/security`, hanya di memori). Endpoint ini tidak terdokumentasi, bisa berubah kapan saja, dan sering membalas **HTTP 429**. App membatasi laju dan menunda sendiri.
-2. **Log lokal** (`LocalUsageService.swift`) di `~/.claude/projects/**/*.jsonl` untuk jumlah token dan grafik 7 hari. Hanya Claude Code di Mac ini, bukan persentase resmi.
+2. **Log lokal** (`LocalUsageService.swift`) di `~/.claude/projects/**/*.jsonl` untuk jumlah token, dibaca hanya saat data salah satu jendela quota tidak ada. Hanya Claude Code di Mac ini, bukan persentase resmi.
 
 ## Notifikasi Claude Code
 
@@ -112,6 +113,7 @@ Permintaan jaringan hanya terjadi untuk fitur opsional yang kamu aktifkan:
 
 - **Waktu Salat:** `api.aladhan.com` menerima kota dan tanggal yang kamu atur di Pengaturan.
 - **Series & anime:** `api.tvmaze.com` dan `graphql.anilist.co` menerima judul yang kamu cari dan ikuti.
+- **Status:** hanya alamat Uptime Kuma yang kamu isi yang dihubungi, tanpa kredensial apa pun. Jika tujuan SSH diisi, NotchPeek menjalankan `ssh` bawaan sistem ke sana; key dan `~/.ssh/config` ditangani `ssh` sendiri, dan password tidak diminta atau disimpan.
 - **Workflow:** `api.github.com` menerima nama repo dan token GitHub kamu (disimpan di Keychain).
 - **Cadangan usage:** endpoint usage Anthropic dipanggil hanya bila berkas status line belum ada.
 

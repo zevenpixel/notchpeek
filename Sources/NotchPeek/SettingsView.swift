@@ -2,13 +2,15 @@ import SwiftUI
 import EventKit
 import ServiceManagement
 
-/// Settings window content, in tabs: General, Notifications, Series, Workflow, Prayer Time.
+/// Settings window content, in tabs: General, Alerts, Series, Workflow, Status, Prayer.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var series: SeriesStore
     @ObservedObject var activity: ClaudeActivityStore
+    @ObservedObject var tunnel: SSHTunnel
     @AppStorage(SettingsStore.prayerTabKey) private var prayerTabOn = true
     @AppStorage(SettingsStore.workflowTabKey) private var workflowTabOn = true
+    @AppStorage(SettingsStore.statusTabKey) private var statusTabOn = true
     var onTestNotice: (NoticeInfo) -> Void = { _ in }
     var onLanguageChange: () -> Void = {}
     var onOpenCalendarAccess: () -> Void = {}
@@ -31,6 +33,11 @@ struct SettingsView: View {
     @State private var showError: String?
     @State private var searchingShows = false
 
+    @State private var kumaURL = ""
+    @State private var kumaError: String?
+    @State private var sshTarget = ""
+    @State private var sshError: String?
+
     @State private var repoQuery = ""
     @State private var repoError: String?
     @State private var addingRepo = false
@@ -39,10 +46,11 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             TabView {
                 generalTab.tabItem { Label(L10n.t("Umum", "General"), systemImage: "gearshape") }
-                notificationsTab.tabItem { Label(L10n.t("Notifikasi", "Notifications"), systemImage: "bell") }
-                seriesTab.tabItem { Label("Series & Anime", systemImage: "play.rectangle") }
+                notificationsTab.tabItem { Label(L10n.t("Notifikasi", "Alerts"), systemImage: "bell") }
+                seriesTab.tabItem { Label("Series", systemImage: "play.rectangle") }
                 workflowTab.tabItem { Label("Workflow", systemImage: "arrow.triangle.branch") }
-                prayerTab.tabItem { Label(L10n.t("Waktu Salat", "Prayer Time"), systemImage: "moon.stars") }
+                statusTab.tabItem { Label("Status", systemImage: "waveform.path.ecg") }
+                prayerTab.tabItem { Label(L10n.t("Salat", "Prayer"), systemImage: "moon.stars") }
             }
             .padding(.top, 18)       // keeps the tab strip away from the title bar
             .padding(.horizontal, 12)
@@ -57,7 +65,11 @@ struct SettingsView: View {
             .padding(.vertical, 10)
         }
         .frame(width: 500, height: 470)
-        .onAppear { cityQuery = store.place?.city ?? "" }
+        .onAppear {
+            cityQuery = store.place?.city ?? ""
+            kumaURL = store.kumaURL
+            sshTarget = store.sshTarget
+        }
     }
 
     // MARK: Tabs
@@ -126,6 +138,10 @@ struct SettingsView: View {
                     Button(L10n.t("Workflow selesai", "Workflow finished")) { onTestNotice(.workflowSuccessSample) }
                     Button(L10n.t("Workflow gagal", "Workflow failed")) { onTestNotice(.workflowFailedSample) }
                 }
+                HStack {
+                    Button(L10n.t("Layanan down", "Service down")) { onTestNotice(.serviceDownSample) }
+                    Button(L10n.t("Layanan pulih", "Service back up")) { onTestNotice(.serviceUpSample) }
+                }
             }
         }
         .formStyle(.grouped)
@@ -136,8 +152,8 @@ struct SettingsView: View {
         Form {
             Section(L10n.t("Diikuti", "Following")) {
                 if store.followedShows.isEmpty {
-                    Text(L10n.t("Belum ada. Cari judul di bawah, episode barunya akan muncul di tab Acara & Pengingat.",
-                                "Nothing yet. Search below and new episodes will show up in the Events & Reminders tab."))
+                    Text(L10n.t("Belum ada. Cari judul di bawah, episode barunya akan muncul di tab Agenda.",
+                                "Nothing yet. Search below and new episodes will show up in the Agenda tab."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(store.followedShows) { show in
@@ -241,6 +257,60 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .padding(.top, 12)
+    }
+
+    private var statusTab: some View {
+        Form {
+            Section {
+                Toggle(L10n.t("Tampilkan tab di notch", "Show tab in the notch"), isOn: $statusTabOn)
+            }
+            Section("Uptime Kuma") {
+                TextField(L10n.t("URL status page", "Status page URL"), text: $kumaURL, prompt: Text("http://localhost:3006/status/…"))
+                    .onSubmit { kumaError = store.setKumaURL(kumaURL) }
+                Button(L10n.t("Simpan", "Save")) { kumaError = store.setKumaURL(kumaURL) }
+                    .disabled(kumaURL.trimmingCharacters(in: .whitespaces) == store.kumaURL)
+                if let kumaError { Text(kumaError).font(.caption).foregroundStyle(.red) }
+                Text(L10n.t("Tampil: semua monitor di status page itu. Notifikasi muncul saat layanan down atau pulih, selama Kuma terjangkau (mis. lewat SSH tunnel).",
+                            "Shows every monitor on that status page. You're notified when a service goes down or recovers, as long as Kuma is reachable (e.g. through an SSH tunnel)."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section(L10n.t("SSH tunnel (opsional)", "SSH tunnel (optional)")) {
+                TextField(L10n.t("Tujuan SSH", "SSH destination"), text: $sshTarget, prompt: Text("user@server"))
+                    .onSubmit { sshError = store.setSSHTarget(sshTarget) }
+                HStack {
+                    Button(L10n.t("Simpan", "Save")) { sshError = store.setSSHTarget(sshTarget) }
+                        .disabled(sshTarget.trimmingCharacters(in: .whitespaces) == store.sshTarget)
+                    Spacer()
+                    tunnelStatus
+                }
+                if let sshError { Text(sshError).font(.caption).foregroundStyle(.red) }
+                Text(L10n.t("Jika diisi, tunnel ke port URL di atas dibuka selama NotchPeek berjalan. Memakai SSH key Anda; password tidak diminta atau disimpan. Server harus sudah pernah diakses lewat Terminal. Kosongkan untuk mematikan.",
+                            "When set, a tunnel to the port in the URL above stays open while NotchPeek runs. It uses your SSH key; no password is asked for or stored. You must have connected to the server from Terminal before. Leave empty to turn it off."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .padding(.top, 12)
+    }
+
+    @ViewBuilder private var tunnelStatus: some View {
+        switch tunnel.state {
+        case .off:
+            if !store.sshTarget.isEmpty {
+                tunnelLabel(.secondary, L10n.t("Tidak aktif: URL harus localhost dengan port", "Off: the URL must be localhost with a port"))
+            }
+        case .connecting: tunnelLabel(.orange, L10n.t("Menyambung…", "Connecting…"))
+        case .connected:  tunnelLabel(.green, L10n.t("Tersambung", "Connected"))
+        case .failed(let reason):
+            tunnelLabel(.red, L10n.t("Gagal: \(reason). Mencoba lagi…", "Failed: \(reason). Retrying…"))
+        }
+    }
+
+    private func tunnelLabel(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(text)
+        }
     }
 
     private var workflowTab: some View {

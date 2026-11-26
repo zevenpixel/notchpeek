@@ -50,6 +50,9 @@ final class SettingsStore: ObservableObject {
     // Whether the Prayer Time / Workflow tab is shown in the expanded notch (default on). Read through @AppStorage.
     nonisolated static let prayerTabKey = "tab.prayer.enabled"
     nonisolated static let workflowTabKey = "tab.workflow.enabled"
+    nonisolated static let statusTabKey = "tab.status.enabled"
+    private static let kumaURLKey = "kuma.url"
+    private static let sshTargetKey = "kuma.sshTarget"
     private static let countryKey = "prayer.country"
     private static let latKey = "prayer.lat"
     private static let lonKey = "prayer.lon"
@@ -66,6 +69,11 @@ final class SettingsStore: ObservableObject {
     /// Series and anime whose new episodes show up in the Events & Reminders agenda.
     @Published private(set) var followedShows: [FollowedShow] = []
 
+    /// Address of the Uptime Kuma status page the Status tab reads; empty until set.
+    @Published private(set) var kumaURL = ""
+    /// SSH destination for the tunnel to Kuma; empty means no tunnel.
+    @Published private(set) var sshTarget = ""
+
     private let defaults = UserDefaults.standard
 
     init() {
@@ -79,9 +87,37 @@ final class SettingsStore: ObservableObject {
         // Only trust the stored login if the token is still in the Keychain.
         if Keychain.get(account: Self.tokenAccount) != nil { githubLogin = defaults.string(forKey: Self.loginKey) }
         repos = defaults.stringArray(forKey: Self.reposKey) ?? []
+        kumaURL = defaults.string(forKey: Self.kumaURLKey) ?? ""
+        sshTarget = defaults.string(forKey: Self.sshTargetKey) ?? ""
         if let data = defaults.data(forKey: Self.showsKey), let shows = try? JSONDecoder().decode([FollowedShow].self, from: data) {
             followedShows = shows
         }
+    }
+
+    // MARK: Uptime Kuma
+
+    /// Returns an error message when the text isn't an SSH destination; empty turns the tunnel off.
+    func setSSHTarget(_ raw: String) -> String? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || SSHTunnel.isValid(target: text) else {
+            return L10n.t("Isi user@host atau alias dari ~/.ssh/config, tanpa opsi.",
+                          "Enter user@host or a ~/.ssh/config alias, without options.")
+        }
+        sshTarget = text
+        defaults.set(text, forKey: Self.sshTargetKey)
+        return nil
+    }
+
+    /// Saves the status page address (empty clears it). Returns an error message, or nil on success.
+    func setKumaURL(_ raw: String) -> String? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || KumaAPI.parse(text) != nil else {
+            return L10n.t("Pakai alamat status page, mis. http://localhost:3006/status/nama.",
+                          "Use the status page address, e.g. http://localhost:3006/status/name.")
+        }
+        kumaURL = text
+        defaults.set(text, forKey: Self.kumaURLKey)
+        return nil
     }
 
     // MARK: Series & anime

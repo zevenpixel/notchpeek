@@ -20,11 +20,12 @@ A macOS notch app that shows your **Claude usage limits** (5-hour session and we
   - Reminders appear as bell markers on a row below. Click one to see it and mark it **Done**.
   - A translucent orange line marks the current time. Use the arrows to move the window by 2 hours.
 - **Claude Code notifications:** when a task finishes the notch drops a toast (project, duration, last message) with an **Open terminal** button. When Claude is waiting for a permission, a persistent amber toast appears. On the collapsed notch the left side shows a spinner with the name of the tool Claude is using (Edit, Bash, Read, Search...) while it works, a check mark when done, and a bell when it needs you. Terminal jump supports iTerm2 (exact tab) and JetBrains IDEs such as WebStorm (brings the app forward).
-- **Tabs in the expanded notch:** Events & Reminders, plus optional **Workflow** and **Prayer Time** tabs, each with its own on/off switch in Settings.
+- **Tabs in the expanded notch:** Agenda (events & reminders), plus optional **Workflow**, **Status** and **Prayer Time** tabs, each with its own on/off switch in Settings.
 - **Prayer Time:** daily prayer schedule for the city you set in Settings, with a countdown toast when a prayer time arrives.
 - **Workflow:** follows GitHub Actions runs for the repos you choose (token kept in the Keychain) and shows a toast when a run finishes or fails. The tab shows the active run plus the last two finished ones, each removable.
-- **Series & anime:** follow shows in Settings (data from TVMaze and AniList, no API key) and today's episodes appear on the Events & Reminders timeline, marked *upcoming* or *ready* by air time.
-- **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in five tabs: *General* (language, launch at login, Calendar/Reminders access status), *Notifications* (Claude Code options, per-event sounds, test toasts), *Series & Anime*, *Workflow* and *Prayer Time*.
+- **Status:** shows the monitors on an [Uptime Kuma](https://github.com/louislam/uptime-kuma) status page (address set in Settings) and shows a toast when a service goes down or recovers. For a Kuma bound to a server's `localhost`, enter an SSH destination and NotchPeek keeps the tunnel open while it runs (key-based login only).
+- **Series & anime:** follow shows in Settings (data from TVMaze and AniList, no API key) and today's episodes appear on the Agenda timeline, marked *upcoming* or *ready* by air time.
+- **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in six tabs: *General* (language, launch at login, Calendar/Reminders access status), *Alerts* (Claude Code options, per-event sounds, test toasts), *Series*, *Workflow*, *Status* and *Prayer*.
 - **Nano**, a small 3D-style robot mascot whose eyes and glow follow the app state (online, loading, cache/high usage, offline).
 - **Power icon** (top right when expanded) hides the notch. Bring it back from the menu bar icon or by reopening the app.
 - Works on Macs without a notch (uses a virtual 190 pt notch at top centre).
@@ -76,20 +77,20 @@ One installer sets up everything NotchPeek needs in Claude Code (quota, notifica
 Fallbacks, used only if that file does not exist:
 
 1. **Unofficial usage endpoint** (`RemoteUsageService.swift`), using the Claude Code OAuth token from the Keychain (`Claude Code-credentials`, read through `/usr/bin/security`, kept in memory only). This endpoint is undocumented, can change at any time and often answers **HTTP 429**. The app rate-limits itself and backs off.
-2. **Local logs** (`LocalUsageService.swift`) in `~/.claude/projects/**/*.jsonl` for token counts and the 7-day chart. Claude Code on this Mac only, not an official percentage.
+2. **Local logs** (`LocalUsageService.swift`) in `~/.claude/projects/**/*.jsonl` for token counts, read only when a quota window has no data. Claude Code on this Mac only, not an official percentage.
 
 ## Claude Code notifications
 
 Claude Code can run small commands ("hooks") when a prompt starts, a tool finishes, it needs permission, a task ends and a session closes. `./scripts/install.sh` (above) adds them too; restart Claude Code afterwards. Each session writes a tiny status file to `~/.claude/notchpeek-events/`, which the app watches.
 
-- Settings › *Notifications* (or menu bar icon › *Claude Code Notifications*): turn notifications off, only notify for tasks longer than 30 seconds, hide the toast when the terminal is already in front.
+- Settings › *Alerts* (or menu bar icon › *Claude Code Notifications*): turn notifications off, only notify for tasks longer than 30 seconds, hide the toast when the terminal is already in front.
 - **Open terminal** in iTerm2 asks for Automation permission once, so it can select the right tab.
 - The hook only notifies. Approving a permission still happens in the terminal.
 - The `PreToolUse` and `PostToolUse` hooks run on every tool call (about 20 ms): the first records which tool is in use, the second clears the "needs permission" state. Remove those entries from `settings.json` if you do not want them; the notch then shows "Bekerja" and the amber toast clears when the task ends.
 
 ## Sounds
 
-Settings › *Notifications* (or menu bar icon › *Sounds*) has one entry per event, each with an on/off switch and a choice of 14 macOS system sounds (picking one plays a preview):
+Settings › *Alerts* (or menu bar icon › *Sounds*) has one entry per event, each with an on/off switch and a choice of 14 macOS system sounds (picking one plays a preview):
 
 - *Task Claude selesai*: played with the "done" toast.
 - *Claude butuh izin*: played with the amber "needs permission" toast.
@@ -112,6 +113,7 @@ Network requests only happen for the optional features you turn on:
 
 - **Prayer Time:** `api.aladhan.com` receives the city and date you set in Settings.
 - **Series & anime:** `api.tvmaze.com` and `graphql.anilist.co` receive the titles you search for and follow.
+- **Status:** only the Uptime Kuma address you enter is contacted, without any credentials. If you set an SSH destination, NotchPeek runs the system `ssh` to it; your keys and `~/.ssh/config` are handled by `ssh` itself, and no password is asked for or stored.
 - **Workflow:** `api.github.com` receives your repo names and your GitHub token (kept in the Keychain).
 - **Usage fallback:** Anthropic's usage endpoint is called only when the status line file is missing.
 
@@ -123,7 +125,7 @@ Network requests only happen for the optional features you turn on:
 | No permission dialog appears | `tccutil reset All id.web.nanio.notchpeek`, then relaunch. |
 | Status stays on **Cache** | Send a message in Claude Code, then `cat ~/.claude/notchpeek-usage.json` and compare `updated` with `date +%s`. |
 | HTTP 429 from the fallback endpoint | Use the status line method above; avoid reopening the app repeatedly. |
-| No toast when a task finishes | `ls ~/.claude/notchpeek-events/` should list a file after you send a prompt. If empty, rerun `./scripts/install.sh` and restart Claude Code. Tasks under 30 s are skipped by default (Settings › Notifications). |
+| No toast when a task finishes | `ls ~/.claude/notchpeek-events/` should list a file after you send a prompt. If empty, rerun `./scripts/install.sh` and restart Claude Code. Tasks under 30 s are skipped by default (Settings › Alerts). |
 | Notch hidden | Click the menu bar gauge icon › *Turn notch on*, or `open NotchPeek.app`. |
 | Gatekeeper blocks the downloaded app | Right-click `NotchPeek.app` › *Open*, or `xattr -dr com.apple.quarantine NotchPeek.app`. The app is ad-hoc signed, not notarised. You can also build from source. |
 
@@ -134,16 +136,18 @@ Sources/NotchPeek/
   AppDelegate.swift, main.swift        app lifecycle, menu bar item
   NotchWindowController.swift          borderless panel + notch geometry
   NotchView.swift                      collapsed/expanded UI, agenda timeline
-  NotchTabs.swift                      the tabs of the expanded notch (events, workflow, prayer)
+  NotchTabs.swift                      the tabs of the expanded notch (events, workflow, status, prayer)
   NotchNotices.swift                   generic toast content (prayer time, workflow finished/failed)
   Models.swift                         quota data models
   Mascot.swift                         the "Nano" robot
   L10n.swift                           English / Indonesian UI strings
   SettingsStore.swift                  persisted settings (tab switches, repos, followed shows)
-  SettingsView.swift                   Settings window, five tabs
+  SettingsView.swift                   Settings window, six tabs
   PrayerService.swift, PrayerTimeView.swift   prayer times (Aladhan) and the Prayer Time tab
   SeriesService.swift                  series and anime episodes (TVMaze, AniList)
   WorkflowService.swift, WorkflowView.swift   GitHub Actions runs and the Workflow tab
+  KumaService.swift, StatusView.swift  Uptime Kuma status page and the Status tab
+  SSHTunnel.swift                      optional ssh port forward to Uptime Kuma
   StatuslineUsageService.swift         reads ~/.claude/notchpeek-usage.json
   RemoteUsageService.swift             unofficial endpoint (fallback)
   LocalUsageService.swift              local JSONL logs

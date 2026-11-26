@@ -12,6 +12,7 @@ final class UsageStore: ObservableObject {
 
     private var timer: Timer?
     private var collapseTask: Task<Void, Never>?
+    private var scanningLogs = false
     /// Whether the mouse is really over the notch. Set by the window controller; used to ignore spurious hover-exit events.
     var isPointerInside: () -> Bool = { false }
 
@@ -47,7 +48,8 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    /// Local data is always refreshed (cheap). The usage endpoint is limited by the interval and backoff.
+    /// The usage endpoint is limited by the interval and backoff. The local logs are only read while a
+    /// quota window has no data, the only time their totals are shown.
     func refresh(manual: Bool = false) {
         let now = Date()
         let gap = manual ? manualInterval : autoInterval
@@ -59,8 +61,12 @@ final class UsageStore: ObservableObject {
             defaults.set(now.timeIntervalSince1970, forKey: "lastRemoteAttempt")
         }
 
+        let quota = statusline?.usage ?? remote
+        let scan = !scanningLogs && (quota?.fiveHour == nil || quota?.weekly == nil)
+        if scan { scanningLogs = true }
+
         Task.detached(priority: .utility) {
-            let localUsage = LocalUsageService.load()
+            let localUsage = scan ? LocalUsageService.load() : nil
             var fetched: RemoteUsage?
             var failure: Error?
             if attempt {
@@ -75,9 +81,12 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    private func apply(local: LocalUsage, statusline: StatuslineUsageService.Snapshot?,
+    private func apply(local: LocalUsage?, statusline: StatuslineUsageService.Snapshot?,
                        attempted: Bool, remote: RemoteUsage?, error: Error?) {
-        self.local = local
+        if let local {
+            self.local = local
+            scanningLogs = false
+        }
         lastUpdate = Date()
 
         if let statusline {

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = SettingsStore()
     private lazy var prayer = PrayerStore(settings: settings)
     private lazy var workflow = WorkflowStore(settings: settings)
+    private lazy var kuma = KumaStore(settings: settings)
     private lazy var series = SeriesStore(settings: settings)
     private var settingsWindow: NSWindow?
 
@@ -39,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installEditMenu()
         controller = NotchWindowController(store: store, calendar: calendar, reminders: reminders, activity: activity,
-                                           prayer: prayer, workflow: workflow, series: series)
+                                           prayer: prayer, workflow: workflow, kuma: kuma, series: series)
         store.start()
         calendar.onAccessResolved = { [weak self] in self?.reminders.requestAccess() }
         reminders.start()
@@ -47,8 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activity.start()
         prayer.onNotice = { [weak self] in self?.activity.postNotice($0) }
         workflow.onNotice = { [weak self] in self?.activity.postNotice($0) }
+        kuma.onNotice = { [weak self] in self?.activity.postNotice($0) }
         prayer.start()
         workflow.start()
+        kuma.start()
         series.start()
         alerts = AlertSoundScheduler(calendar: calendar, reminders: reminders)
         alerts?.start()
@@ -262,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 store: settings,
                 series: series,
                 activity: activity,
+                tunnel: kuma.tunnel,
                 onTestNotice: { [weak self] in self?.activity.postNotice($0) },
                 onLanguageChange: { [weak self] in
                     self?.statusItem?.menu = self?.buildMenu()

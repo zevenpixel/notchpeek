@@ -1034,16 +1034,18 @@ struct NotchView: View {
     @ObservedObject var activity: ClaudeActivityStore
     let prayer: PrayerStore
     let workflow: WorkflowStore
+    let kuma: KumaStore
     @ObservedObject var series: SeriesStore
     let geometry: NotchGeometry
     var onOpenSettings: () -> Void = {}
     @State private var tab: NotchTab = .events
     @AppStorage(SettingsStore.prayerTabKey) private var prayerTabOn = true
     @AppStorage(SettingsStore.workflowTabKey) private var workflowTabOn = true
+    @AppStorage(SettingsStore.statusTabKey) private var statusTabOn = true
 
     /// Tabs shown above the agenda area. Events & Reminders is always there; the others can be turned off in Settings.
     private var tabs: [NotchTab] {
-        NotchTab.allCases.filter { $0 == .events || ($0 == .prayer && prayerTabOn) || ($0 == .workflow && workflowTabOn) }
+        NotchTab.allCases.filter { $0 == .events || ($0 == .prayer && prayerTabOn) || ($0 == .workflow && workflowTabOn) || ($0 == .status && statusTabOn) }
     }
     /// The selected tab, or Events when the selected one has just been turned off.
     private var activeTab: NotchTab { tabs.contains(tab) ? tab : .events }
@@ -1224,6 +1226,8 @@ struct NotchView: View {
                         PrayerTimeView(store: prayer)
                     case .workflow:
                         WorkflowView(store: workflow, onOpenSettings: onOpenSettings)
+                    case .status:
+                        StatusView(store: kuma, onOpenSettings: onOpenSettings)
                     }
 
                     footer
