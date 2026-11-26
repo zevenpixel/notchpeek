@@ -1120,13 +1120,12 @@ struct NotchView: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.9), value: expanded)
         .animation(.spring(response: 0.38, dampingFraction: 0.85), value: activity.toast?.id)
         // Hover only counts inside the visible shape, not the transparent part of the window while it shrinks.
+        // `contentShape` doesn't limit `onHover`, so an enter is checked against the visible notch rect.
         .onHover { hovering in
-            // While a toast is showing, the cursor only holds off the automatic dismissal; the notch doesn't expand fully.
-            if activity.toast != nil && !store.isExpanded {
-                activity.setToastHover(hovering)
-            } else {
-                store.setHover(hovering)
-            }
+            if hovering && !store.isPointerInside() { return }
+            // While a toast is showing, hovering doesn't expand the notch, and the toast keeps counting down.
+            if activity.toast != nil && !store.isExpanded { return }
+            store.setHover(hovering)
         }
     }
 

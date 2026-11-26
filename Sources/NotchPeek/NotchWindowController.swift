@@ -122,12 +122,9 @@ final class NotchWindowController {
         let inside = pointerIsOverNotch()
         guard inside != pointerInside else { return }
         pointerInside = inside
-        // Same routing as the view's onHover: while only a toast shows, hover just holds off its dismissal.
-        if activity.toast != nil && !store.isExpanded {
-            activity.setToastHover(inside)
-        } else {
-            store.setHover(inside)
-        }
+        // Same routing as the view's onHover: while only a toast shows, hovering does nothing.
+        if activity.toast != nil && !store.isExpanded { return }
+        store.setHover(inside)
     }
 
     /// Shows or hides the notch. When hidden, only the menu bar icon remains.
