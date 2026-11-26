@@ -18,7 +18,7 @@ struct NoticeInfo: Equatable {
 
     var color: Color {
         switch style {
-        case .prayer:          return Color(red: 0.35, green: 0.95, blue: 0.80)
+        case .prayer:          return Color(red: 0.91, green: 0.77, blue: 0.41)    // gold
         case .workflowSuccess: return ClaudePalette.done
         case .workflowFailed:  return Color(red: 1.00, green: 0.35, blue: 0.40)
         }
@@ -32,10 +32,10 @@ struct NoticeInfo: Equatable {
         }
     }
 
-    /// Large faint symbol behind the card.
-    var watermark: String {
+    /// Large faint symbol behind the card; nil for prayer, which has its own star pattern.
+    var watermark: String? {
         switch style {
-        case .prayer:          return "moon.stars.fill"
+        case .prayer:          return nil
         case .workflowSuccess: return "checkmark.seal.fill"
         case .workflowFailed:  return "exclamationmark.octagon.fill"
         }
@@ -142,20 +142,12 @@ struct NoticeToastView: View {
                 }
             }
             .padding(12)
-            .background(
-                ZStack(alignment: .topTrailing) {
-                    LinearGradient(colors: [color.opacity(0.16), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
-                    Image(systemName: notice.watermark)
-                        .font(.system(size: 64))
-                        .foregroundStyle(color.opacity(0.05))
-                        .offset(x: 10, y: -6)
-                }
-            )
+            .background(background(color))
             .overlay(alignment: .bottom) { countdownBar(color) }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(color.opacity(0.35), lineWidth: 1)
+                    .stroke(color.opacity(notice.style == .prayer ? 0.55 : 0.35), lineWidth: 1)
             )
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -165,21 +157,52 @@ struct NoticeToastView: View {
 
     // MARK: Pieces
 
-    /// Icon box with a soft ring that pulses outward about once every two seconds.
+    /// Workflow: a faint watermark. Prayer: emerald with an eight-point star pattern that fades out to the left.
+    @ViewBuilder
+    private func background(_ color: Color) -> some View {
+        if let watermark = notice.watermark {
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(colors: [color.opacity(0.16), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+                Image(systemName: watermark)
+                    .font(.system(size: 64))
+                    .foregroundStyle(color.opacity(0.05))
+                    .offset(x: 10, y: -6)
+            }
+        } else {
+            ZStack {
+                LinearGradient(stops: [.init(color: Color(red: 0.06, green: 0.30, blue: 0.22), location: 0),
+                                       .init(color: Color(red: 0.03, green: 0.16, blue: 0.12), location: 0.7),
+                                       .init(color: Color(red: 0.02, green: 0.13, blue: 0.10), location: 1)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                EightPointStars()
+                    .stroke(color.opacity(0.22), lineWidth: 0.8)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+        }
+    }
+
+    /// Icon box (a mihrab arch for prayer) with a soft ring that pulses outward about once every two seconds.
     private func icon(_ color: Color) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+        let prayer = notice.style == .prayer
+        let shape = prayer ? AnyShape(MihrabArch()) : AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        return TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
             let phase = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) / 2
             ZStack {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                shape
                     .stroke(color.opacity((1 - phase) * 0.5), lineWidth: 1.5)
                     .scaleEffect(1 + 0.45 * phase)
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(LinearGradient(colors: [color.opacity(0.34), color.opacity(0.14)], startPoint: .top, endPoint: .bottom))
+                shape
+                    .fill(LinearGradient(colors: [color.opacity(prayer ? 0.14 : 0.34), color.opacity(0.14)], startPoint: .top, endPoint: .bottom))
+                if prayer {
+                    shape.stroke(color, lineWidth: 1.2)
+                }
                 Image(systemName: notice.icon)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(color)
+                    .offset(y: prayer ? 3 : 0)   // sits below the arch's point
             }
-            .frame(width: 34, height: 34)
+            .frame(width: 34, height: prayer ? 38 : 34)
         }
     }
 
@@ -215,5 +238,46 @@ struct NoticeToastView: View {
             }
         }
         .frame(height: 3)
+    }
+}
+
+/// Pointed arch like a mosque's prayer niche.
+private struct MihrabArch: Shape {
+    func path(in rect: CGRect) -> Path {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+        }
+        var path = Path()
+        path.move(to: point(0, 1))
+        path.addLine(to: point(0, 0.45))
+        path.addCurve(to: point(0.5, 0), control1: point(0, 0.22), control2: point(0.3, 0.17))
+        path.addCurve(to: point(1, 0.45), control1: point(0.7, 0.17), control2: point(1, 0.22))
+        path.addLine(to: point(1, 1))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Eight-point stars tiled over the whole rect, joined to each other at their horizontal and vertical points.
+private struct EightPointStars: Shape {
+    func path(in rect: CGRect) -> Path {
+        let tile: CGFloat = 32, outer: CGFloat = 14, inner: CGFloat = 8
+        var path = Path()
+        for x in stride(from: rect.minX, to: rect.maxX, by: tile) {
+            for y in stride(from: rect.minY, to: rect.maxY, by: tile) {
+                let center = CGPoint(x: x + tile / 2, y: y + tile / 2)
+                path.addLines((0..<16).map { i in
+                    let radius = i.isMultiple(of: 2) ? outer : inner
+                    let angle = CGFloat(i) * .pi / 8
+                    return CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+                })
+                path.closeSubpath()
+                for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                    path.move(to: CGPoint(x: center.x + dx * outer, y: center.y + dy * outer))
+                    path.addLine(to: CGPoint(x: center.x + dx * tile / 2, y: center.y + dy * tile / 2))
+                }
+            }
+        }
+        return path
     }
 }

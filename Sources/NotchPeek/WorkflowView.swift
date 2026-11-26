@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Workflow tab: the active GitHub Actions run (or the latest finished one) across the repos chosen in Settings.
+/// Workflow tab: the active GitHub Actions run, if any, above the last finished ones across the repos chosen in Settings.
 struct WorkflowView: View {
     @ObservedObject var store: WorkflowStore
     var onOpenSettings: () -> Void = {}
@@ -20,10 +20,10 @@ struct WorkflowView: View {
             case .needsRepos:
                 setup(L10n.t("Tambahkan repo yang mau dipantau di Pengaturan.", "Add the repos you want to follow in Settings."))
             case .ready:
-                if let run = store.run {
-                    details(run)
+                if store.run == nil, store.history.isEmpty, let error = store.error {
+                    message("tray", error)
                 } else {
-                    message("tray", store.error ?? L10n.t("Belum ada run di repo yang dipantau.", "No runs yet in the followed repos."))
+                    runs
                 }
             }
         }
@@ -58,16 +58,21 @@ struct WorkflowView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: Run
+    // MARK: Runs
 
-    private func details(_ run: WorkflowRun) -> some View {
+    private var runs: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Spacer(minLength: 0)
-            title(run)
-            if let steps = store.steps {
-                Spacer().frame(height: 14)
-                stepBar(run, steps)
+            if let run = store.run {
+                active(run).padding(.top, 5)
+                if let steps = store.steps {
+                    stepBar(steps).padding(.top, 5)
+                }
+                historySection.padding(.top, 4)
+            } else if store.history.isEmpty {
+                emptyState
+            } else {
+                historySection.padding(.top, 7)
             }
             Spacer(minLength: 0)
         }
@@ -104,76 +109,138 @@ struct WorkflowView: View {
         }
     }
 
-    private func title(_ run: WorkflowRun) -> some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(run.name).font(.system(size: 20, weight: .bold)).lineLimit(1)
-                Text("\(run.shortRepo) · \(run.branch) · #\(run.number)")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.triangle.branch").font(.system(size: 8.5))
-                    Text(run.title).lineLimit(1)
-                }
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.4))
+    private func active(_ run: WorkflowRun) -> some View {
+        HStack(spacing: 6) {
+            Text(run.name).font(.system(size: 14, weight: .bold)).lineLimit(1).layoutPriority(1)
+            Text("\(run.shortRepo) · \(run.branch) · #\(run.number)")
+                .font(.system(size: 9.5))
+                .foregroundStyle(.white.opacity(0.5))
+                .lineLimit(1)
+                .help(run.title)
+            Spacer(minLength: 4)
+            HStack(spacing: 5) {
+                Circle().fill(color(run)).frame(width: 6, height: 6)
+                Text(statusText(run)).font(.system(size: 9.5, weight: .semibold))
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 5) {
-                    Circle().fill(color(run)).frame(width: 6, height: 6)
-                    Text(statusText(run)).font(.system(size: 9.5, weight: .semibold))
-                }
-                .foregroundStyle(color(run))
-                if run.isActive {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        let t = max(0, Int(ctx.date.timeIntervalSince(run.started)))
-                        Text(String(format: "%d:%02d", t / 60, t % 60))
-                            .font(.system(size: 24, weight: .bold).monospacedDigit())
-                    }
-                } else {
-                    Text(runDurationText(run.duration)).font(.system(size: 24, weight: .bold).monospacedDigit())
+            .foregroundStyle(color(run))
+            .fixedSize()
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let t = max(0, Int(ctx.date.timeIntervalSince(run.started)))
+                Text(String(format: "%d:%02d", t / 60, t % 60))
+                    .font(.system(size: 16, weight: .bold).monospacedDigit())
+            }
+            .fixedSize()
+        }
+    }
+
+    // MARK: History
+
+    private var historySection: some View {
+        let compact = store.run != nil
+        return VStack(alignment: .leading, spacing: compact ? 3 : 4) {
+            Text(L10n.t("RIWAYAT", "HISTORY"))
+                .font(.system(size: 8, weight: .heavy))
+                .tracking(0.6)
+                .foregroundStyle(.white.opacity(0.45))
+            if store.history.isEmpty {
+                Text(L10n.t("Belum ada riwayat", "No history yet"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 51)
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.14), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            } else {
+                ForEach(store.history) { run in
+                    historyRow(run, height: compact ? 24 : 28)
                 }
             }
         }
     }
 
-    private func stepBar(_ run: WorkflowRun, _ steps: RunSteps) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func historyRow(_ run: WorkflowRun, height: CGFloat) -> some View {
+        let icon = run.outcome == .success ? "checkmark" : run.outcome == .failed ? "xmark" : "minus"
+        return HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .heavy))
+                .foregroundStyle(color(run))
+                .frame(width: 17, height: 17)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color(run).opacity(0.17)))
+                .help(statusText(run))
+                .accessibilityLabel(statusText(run))
+            Text(run.name).font(.system(size: 11, weight: .bold)).lineLimit(1).layoutPriority(1)
+            Text("\(run.shortRepo) · \(run.branch) · #\(run.number)")
+                .font(.system(size: 9.5))
+                .foregroundStyle(.white.opacity(0.5))
+                .lineLimit(1)
+                .help(run.title)
+            Spacer(minLength: 4)
+            Text(runDurationText(run.duration)).font(.system(size: 11, weight: .bold).monospacedDigit()).fixedSize()
+            Button { store.dismiss(run) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 16, height: 16)
+                    .background(Circle().fill(Color.white.opacity(0.12)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("Hapus dari riwayat", "Remove from history"))
+            .accessibilityLabel(L10n.t("Hapus dari riwayat", "Remove from history"))
+        }
+        .padding(.horizontal, 6)
+        .frame(height: height)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.05)))
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.08)))
+                .padding(.bottom, 4)
+            Text(L10n.t("Belum ada riwayat", "No history yet")).font(.system(size: 12, weight: .bold))
+            Text(L10n.t("Run yang sudah selesai akan muncul di sini.", "Finished runs will show up here."))
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.55))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func stepBar(_ steps: RunSteps) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 ForEach(Array(steps.steps.enumerated()), id: \.offset) { _, step in
                     Capsule()
-                        .fill(fill(step, running: run.isActive))
+                        .fill(fill(step))
                         .frame(height: 4)
                 }
             }
             HStack(spacing: 6) {
-                Text(stepLine(run, steps)).lineLimit(1)
+                Text(stepLine(steps)).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(steps.jobCount > 1 ? "\(steps.jobName) · \(L10n.t("\(steps.jobCount) job", "\(steps.jobCount) jobs"))" : steps.jobName)
                     .lineLimit(1)
             }
-            .font(.system(size: 9.5))
+            .font(.system(size: 9))
             .foregroundStyle(.white.opacity(0.5))
         }
     }
 
-    private func fill(_ step: RunSteps.Step, running: Bool) -> AnyShapeStyle {
+    private func fill(_ step: RunSteps.Step) -> AnyShapeStyle {
         switch step.state {
-        case .done:    return AnyShapeStyle(running ? amber : green)
+        case .done:    return AnyShapeStyle(amber)
         case .failed:  return AnyShapeStyle(red)
         case .running: return AnyShapeStyle(LinearGradient(colors: [amber, amber2], startPoint: .leading, endPoint: .trailing))
         case .pending: return AnyShapeStyle(Color.white.opacity(0.1))
         }
     }
 
-    private func stepLine(_ run: WorkflowRun, _ steps: RunSteps) -> String {
+    private func stepLine(_ steps: RunSteps) -> String {
         let total = steps.steps.count
-        guard run.outcome == .running || run.outcome == .failed, let i = steps.currentIndex else {
-            return L10n.t("\(total) langkah", "\(total) steps")
-        }
-        let label = run.outcome == .failed ? L10n.t("Gagal di langkah", "Failed at step") : L10n.t("Langkah", "Step")
-        return "\(label) \(i + 1)/\(total) · \(steps.steps[i].name)"
+        guard let i = steps.currentIndex else { return L10n.t("\(total) langkah", "\(total) steps") }
+        return "\(L10n.t("Langkah", "Step")) \(i + 1)/\(total) · \(steps.steps[i].name)"
     }
 }

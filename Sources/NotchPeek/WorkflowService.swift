@@ -126,13 +126,18 @@ extension NoticeInfo {
 // MARK: - Store
 
 /// Polls GitHub Actions for the repos chosen in Settings: 10 s while a run is active, 60 s otherwise.
+/// Keeps the active run and the last two finished ones (each can be removed from the tab).
 /// Posts a notice when a run finishes (only runs that finished after the app started).
 @MainActor
 final class WorkflowStore: ObservableObject {
     enum Phase { case loading, needsToken, needsRepos, ready }
 
+    private static let dismissedKey = "workflow.dismissed"
+    private static let historyLimit = 2
+
     @Published private(set) var phase: Phase = .loading
-    @Published private(set) var run: WorkflowRun?
+    @Published private(set) var run: WorkflowRun?            // the active run, if any
+    @Published private(set) var history: [WorkflowRun] = []  // newest finished runs, minus removed ones
     @Published private(set) var steps: RunSteps?
     @Published private(set) var error: String?
     @Published private(set) var repoCount = 0
@@ -143,7 +148,7 @@ final class WorkflowStore: ObservableObject {
     private var loop: Task<Void, Never>?
     private var observers: [AnyCancellable] = []
     private var announced = Set<Int>()
-    private var stepsKey: String?
+    private var dismissed = UserDefaults.standard.stringArray(forKey: WorkflowStore.dismissedKey) ?? []
 
     init(settings: SettingsStore) { self.settings = settings }
 
@@ -166,6 +171,18 @@ final class WorkflowStore: ObservableObject {
         }
     }
 
+    /// Removes a finished run from the tab. Nothing changes on GitHub.
+    func dismiss(_ run: WorkflowRun) {
+        dismissed = Array((dismissed + [dismissKey(run)]).suffix(50))
+        UserDefaults.standard.set(dismissed, forKey: Self.dismissedKey)
+        history.removeAll { $0.id == run.id }
+    }
+
+    /// Includes the finish time, so a re-run of a removed run shows up again.
+    private func dismissKey(_ run: WorkflowRun) -> String {
+        "\(run.id)-\(Int(run.updated.timeIntervalSince1970))"
+    }
+
     /// One polling round; returns how long to wait before the next one.
     private func poll() async -> TimeInterval {
         guard let token = settings.githubToken else { return reset(.needsToken) }
@@ -183,9 +200,10 @@ final class WorkflowStore: ObservableObject {
         }
         guard !Task.isCancelled else { return 0 }
 
-        let shown = all.filter(\.isActive).max { $0.updated < $1.updated } ?? all.max { $0.updated < $1.updated }
+        let shown = all.filter(\.isActive).max { $0.updated < $1.updated }
         await announceFinished(all, token: token)
-        let shownSteps = await stepsFor(shown, token: token)
+        var shownSteps: RunSteps?
+        if let shown { shownSteps = try? await fetchSteps(shown, token: token) }
         guard !Task.isCancelled else { return 0 }
 
         repoCount = repos.count
@@ -193,6 +211,10 @@ final class WorkflowStore: ObservableObject {
         error = all.isEmpty ? failure : nil
         if run != shown { run = shown }
         if steps != shownSteps { steps = shownSteps }
+        // Take the newest two first, then drop removed ones, so older runs don't move up to replace them.
+        let finished = all.filter { !$0.isActive }.sorted { $0.updated > $1.updated }.prefix(Self.historyLimit)
+            .filter { !dismissed.contains(dismissKey($0)) }
+        if history != finished { history = finished }
         return all.contains(where: \.isActive) ? 10 : 60
     }
 
@@ -200,8 +222,8 @@ final class WorkflowStore: ObservableObject {
         self.phase = phase
         run = nil
         steps = nil
+        history = []
         error = nil
-        stepsKey = nil
         return 30
     }
 
@@ -212,15 +234,6 @@ final class WorkflowStore: ObservableObject {
             let detail = try? await fetchSteps(r, token: token)
             onNotice?(.workflow(r, steps: detail))
         }
-    }
-
-    /// Steps of the shown run; refetched every round while it runs, otherwise only when it changes.
-    private func stepsFor(_ run: WorkflowRun?, token: String) async -> RunSteps? {
-        guard let run else { stepsKey = nil; return nil }
-        let key = "\(run.id)-\(run.status)-\(run.updated.timeIntervalSince1970)"
-        guard run.isActive || key != stepsKey else { return steps }
-        stepsKey = key
-        return try? await fetchSteps(run, token: token)
     }
 
     // MARK: Requests
