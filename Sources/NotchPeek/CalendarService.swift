@@ -39,7 +39,9 @@ struct MeetingInfo: Equatable, Identifiable {
 
     /// Short label for the left side of the collapsed notch.
     func shortLabel(at now: Date) -> String {
-        isOngoing(at: now) ? L10n.t("Sekarang", "Now") : "\(minutesUntilStart(at: now))m"
+        if isOngoing(at: now) { return L10n.t("Sekarang", "Now") }
+        let m = minutesUntilStart(at: now)
+        return L10n.t("\(m)m lagi", "in \(m)m")
     }
 }
 

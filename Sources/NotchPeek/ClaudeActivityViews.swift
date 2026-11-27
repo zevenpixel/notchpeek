@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 enum ClaudePalette {
     static let working = Color(red: 0.35, green: 0.75, blue: 1.00)
@@ -14,30 +15,73 @@ enum ClaudePalette {
     }
 }
 
-/// A rotating arc. Its angle is computed from time (no @State) so no animation "leaks".
+/// A rotating arc, turned by Core Animation: the render server does the spinning, so the app does not redraw per frame.
 struct ClaudeSpinner: View {
     var color: Color
     var size: CGFloat = 12
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-            let angle = ctx.date.spinFraction * 360
-            ZStack {
-                Circle().stroke(color.opacity(0.25), lineWidth: 2)
-                Circle()
-                    .trim(from: 0, to: 0.28)
-                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(angle))
-            }
-            .frame(width: size, height: size)
-        }
+        SpinnerLayer(color: NSColor(color))
+            .frame(width: size + 2, height: size + 2)   // half the line width lies outside the circle
+            .padding(-1)
     }
 }
 
-private extension Date {
-    /// Fraction of a second (0..<1), one rotation per second.
-    var spinFraction: Double {
-        timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+private struct SpinnerLayer: NSViewRepresentable {
+    let color: NSColor
+
+    func makeNSView(context: Context) -> SpinnerNSView { SpinnerNSView() }
+    func updateNSView(_ view: SpinnerNSView, context: Context) { view.color = color }
+}
+
+private final class SpinnerNSView: NSView {
+    private let track = CAShapeLayer()
+    private let arc = CAShapeLayer()
+
+    var color: NSColor = .white {
+        didSet {
+            track.strokeColor = color.withAlphaComponent(0.25).cgColor
+            arc.strokeColor = color.cgColor
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        for shape in [track, arc] {
+            shape.fillColor = nil
+            shape.lineWidth = 2
+            layer?.addSublayer(shape)
+        }
+        arc.lineCap = .round
+        arc.strokeEnd = 0.28
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layout() {
+        super.layout()
+        let scale = window?.backingScaleFactor ?? 2
+        for shape in [track, arc] {
+            shape.frame = bounds
+            shape.path = CGPath(ellipseIn: bounds.insetBy(dx: 1, dy: 1), transform: nil)
+            shape.contentsScale = scale
+        }
+    }
+
+    // Core Animation drops animations when the view leaves its window, so it is added each time it joins one.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0
+        spin.toValue = -2 * Double.pi   // clockwise
+        spin.duration = 1
+        spin.repeatCount = .greatestFiniteMagnitude
+        spin.isRemovedOnCompletion = false
+        // Without a cap the render server composites at the display's full rate, which cost more than it saved.
+        spin.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        arc.add(spin, forKey: "spin")
     }
 }
 
@@ -87,7 +131,7 @@ struct ClaudeChip: View {
         case .waiting:
             HStack(spacing: 7) {
                 ClaudeStateIcon(state: .waiting)
-                label(L10n.t("Butuh izin", "Needs approval"), ClaudePalette.waiting)
+                label(L10n.t("Izin", "Approval"), ClaudePalette.waiting)
             }
         }
     }
