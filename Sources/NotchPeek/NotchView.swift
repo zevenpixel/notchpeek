@@ -227,28 +227,13 @@ struct ClaudeMark: View {
 
 struct StatusDot: View {
     let color: Color
-    let pulsing: Bool
-    @State private var pulse = false
 
     var body: some View {
-        ZStack {
-            if pulsing {
-                Circle()
-                    .fill(color.opacity(0.5))
-                    .frame(width: 9, height: 9)
-                    .scaleEffect(pulse ? 1.0 : 0.4)
-                    .opacity(pulse ? 0 : 0.9)
-            }
-            Circle()
-                .fill(color)
-                .frame(width: 5.5, height: 5.5)
-                .overlay(Circle().stroke(Color.black, lineWidth: 1))
-        }
-        .frame(width: 9, height: 9)
-        .onAppear {
-            guard pulsing else { return }
-            withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
-        }
+        Circle()
+            .fill(color)
+            .frame(width: 5.5, height: 5.5)
+            .overlay(Circle().stroke(Color.black, lineWidth: 1))
+            .frame(width: 9, height: 9)
     }
 }
 
@@ -1100,10 +1085,12 @@ struct NotchView: View {
                     if let notice = toast.notice {
                         NoticeToastView(notice: notice, timer: activity.toastTimer, notchHeight: geometry.notchHeight,
                                         onClose: { activity.dismissToast() })
+                            .id(toast.id)   // a new alert replays the mascot's reaction
                     } else {
                         ClaudeToastView(toast: toast, notchHeight: geometry.notchHeight,
                                         onOpen: { activity.focus(toast.session); activity.dismissToast() },
                                         onClose: { activity.dismissToast() })
+                            .id(toast.id)
                     }
                     collapsedContent
                 }
@@ -1172,11 +1159,10 @@ struct NotchView: View {
 
     private var claudeStatus: some View {
         HStack(spacing: 7) {
-            MascotView(mood: mascotMood)
+            MascotView(mood: mascotMood, animated: mascotMood == .busy)   // moves only while connecting
                 .frame(width: 24, height: 24)
             HStack(spacing: 3) {
-                StatusDot(color: link.color, pulsing: link == .live)
-                    .id(link)
+                StatusDot(color: link.color)
                 Text(link.text)
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(link.color)

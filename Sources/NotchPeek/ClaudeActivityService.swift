@@ -53,7 +53,7 @@ struct ClaudeToast: Identifiable, Equatable {
     /// Height of the area below the physical notch (card + spacing), used for the window size.
     var contentHeight: CGFloat {
         if notice != nil { return 142 }
-        return session.message.isEmpty ? 102 : 138
+        return session.message.isEmpty ? 114 : 150
     }
 }
 

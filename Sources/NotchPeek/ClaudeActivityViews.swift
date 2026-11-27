@@ -113,72 +113,42 @@ struct ClaudeToastView: View {
     private var color: Color { ClaudePalette.color(kindState) }
 
     var body: some View {
+        let done = toast.kind == .done
         VStack(spacing: 0) {
             Color.clear.frame(height: notchHeight)
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 9) {
-                    ClaudeStateIcon(state: kindState, size: 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(toast.kind == .done ? L10n.t("Claude Code selesai", "Claude Code finished") : L10n.t("Claude butuh persetujuan", "Claude needs approval"))
-                            .font(.system(size: 12, weight: .semibold))
-                        subtitle
-                            .font(.system(size: 9))
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    Spacer(minLength: 4)
-                    Text(toast.kind == .done ? L10n.t("Selesai", "Done") : L10n.t("Menunggu", "Waiting"))
-                        .font(.system(size: 8.5, weight: .heavy))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(color.opacity(0.2)))
-                        .foregroundStyle(color)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                AlertHeading(kicker: done ? L10n.t("Selesai", "Done") : L10n.t("Butuh izin", "Needs approval"),
+                             color: color,
+                             title: done ? L10n.t("Claude Code selesai", "Claude Code finished") : L10n.t("Claude butuh persetujuan", "Claude needs approval"))
+                subtitle
+                    .alertSubtitle()
 
                 if !toast.session.message.isEmpty {
                     Text(displayMessage)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.white.opacity(0.78))
+                        .alertDetail()
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
                 }
+
+                Spacer(minLength: 6)
 
                 HStack(spacing: 7) {
                     Button(action: onOpen) {
-                        Text(L10n.t("Buka terminal", "Open terminal"))
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.black.opacity(0.85))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(color))
+                        Text(L10n.t("Buka terminal", "Open terminal")).alertButton(color)
                     }
                     .buttonStyle(.plain)
 
                     Button(action: onClose) {
-                        Text(toast.kind == .done ? L10n.t("Tutup", "Dismiss") : L10n.t("Nanti", "Later"))
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.12)))
+                        Text(done ? L10n.t("Tutup", "Dismiss") : L10n.t("Nanti", "Later")).alertButton(nil)
                     }
                     .buttonStyle(.plain)
-                    Spacer(minLength: 0)
                 }
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [color.opacity(0.16), color.opacity(0.05)],
-                                         startPoint: .top, endPoint: .bottom))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(color.opacity(0.35), lineWidth: 1)
-            )
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 12)
+            .alertContent()
         }
+        .background(AlertBackdrop(reaction: done ? .done : .waiting, color: color, notchHeight: notchHeight))
     }
 
     @ViewBuilder

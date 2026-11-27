@@ -9,6 +9,32 @@ enum MascotMood {
     case sleepy     // offline: dim line eyes
 }
 
+/// Expressions used on the alert cards. When set, it replaces the mood's colors and eyes, and the mascot is drawn still
+/// (`AlertMascot` moves it).
+enum MascotReaction {
+    case done, waiting, passed, failed, down, recovered, prayer
+
+    var eye: Color {
+        switch self {
+        case .done, .passed, .recovered: return Color(red: 0.30, green: 0.90, blue: 0.60)
+        case .waiting:                   return Color(red: 1.00, green: 0.71, blue: 0.28)
+        case .failed, .down:             return Color(red: 1.00, green: 0.39, blue: 0.44)
+        case .prayer:                    return Color(red: 0.91, green: 0.77, blue: 0.41)
+        }
+    }
+
+    var rimEnd: Color {
+        switch self {
+        case .done, .passed: return Color(red: 0.42, green: 0.55, blue: 1.00)
+        case .waiting:       return Color(red: 1.00, green: 0.37, blue: 0.49)
+        case .failed:        return Color(red: 0.71, green: 0.36, blue: 1.00)
+        case .down:          return Color(red: 1.00, green: 0.60, blue: 0.24)
+        case .recovered:     return Color(red: 0.21, green: 0.79, blue: 1.00)
+        case .prayer:        return Color(red: 0.18, green: 0.75, blue: 0.56)
+        }
+    }
+}
+
 /// Rounded rectangle in a 100 x 100 coordinate box.
 private struct BoxShape: Shape {
     var x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, r: CGFloat
@@ -57,10 +83,25 @@ private struct PolyShape: Shape {
     }
 }
 
+/// A line or filled path given in the 100 x 100 box.
+private struct SketchShape: Shape {
+    let draw: @Sendable (inout Path, (CGFloat, CGFloat) -> CGPoint) -> Void
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / 100
+        var p = Path()
+        draw(&p) { CGPoint(x: rect.minX + $0 * k, y: rect.minY + $1 * k) }
+        return p
+    }
+}
+
 struct MascotView: View {
-    var mood: MascotMood
+    var mood: MascotMood = .happy
+    var reaction: MascotReaction? = nil
+    /// A still mascot costs no redraws; the closed notch is on screen all day.
+    var animated = true
 
     private var eyeColor: Color {
+        if let reaction { return reaction.eye }
         switch mood {
         case .happy:   return Color(red: 0.24, green: 0.96, blue: 0.82)
         case .busy:    return Color(red: 0.55, green: 0.70, blue: 1.00)
@@ -70,6 +111,7 @@ struct MascotView: View {
     }
 
     private var rimEnd: Color {
+        if let reaction { return reaction.rimEnd }
         switch mood {
         case .happy:   return Color(red: 0.56, green: 0.42, blue: 1.00)
         case .busy:    return Color(red: 0.69, green: 0.42, blue: 1.00)
@@ -78,13 +120,27 @@ struct MascotView: View {
         }
     }
 
-    private var sleepy: Bool { mood == .sleepy }
+    private var sleepy: Bool { reaction == nil && mood == .sleepy }
 
     /// All animations (blink, scan, breathing) are computed from time inside the TimelineView, without `withAnimation`
     /// or @State, so no animation transaction leaks into the surrounding notch layout.
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { ctx in
-            content(t: ctx.date.timeIntervalSinceReferenceDate)
+        // Flattened into one picture: composited layer by layer, the blurs painted dark blocks over the face inside the
+        // notch. The padding keeps the glow from being cut off at the edge.
+        frames
+            .padding(4)
+            .drawingGroup()
+            .padding(-4)
+    }
+
+    @ViewBuilder
+    private var frames: some View {
+        if reaction != nil || !animated {
+            content(t: 0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { ctx in
+                content(t: ctx.date.timeIntervalSinceReferenceDate)
+            }
         }
     }
 
@@ -144,9 +200,15 @@ struct MascotView: View {
                                          startPoint: .top, endPoint: .bottom), u: u)
                 strokeLayer(visor, eyeColor.opacity(0.28), width: 0.9 * u, u: u)
 
-                eyes(u: u, look: look, blink: blink)
+                if let reaction {
+                    face(reaction, u: u)
+                } else {
+                    eyes(u: u, look: look, blink: blink)
+                }
 
                 fillLayer(PolyShape(kind: .visorGloss), Color.white.opacity(0.07), u: u)
+
+                if reaction == .prayer { peci(u: u) }
 
                 // zzz (offline)
                 if sleepy {
@@ -252,6 +314,116 @@ struct MascotView: View {
                     .frame(width: 18 * u, height: 2.8 * u)
                     .position(x: 66 * u, y: 52 * u)
             }
+        }
+    }
+
+    // MARK: - Alert faces
+
+    private func line(u: CGFloat, width: CGFloat = 5.5,
+                      _ draw: @escaping @Sendable (inout Path, (CGFloat, CGFloat) -> CGPoint) -> Void) -> some View {
+        let shape = SketchShape(draw: draw)
+        return ZStack {
+            strokeLayer(shape, eyeColor, width: width * u, cap: .round, u: u).blur(radius: 2 * u)
+            strokeLayer(shape, eyeColor, width: width * u, cap: .round, u: u)
+        }
+    }
+
+    /// Both eyes as the same curve: ends at `y`, control point at `bend`.
+    private func curvedEyes(u: CGFloat, y: CGFloat, bend: CGFloat) -> some View {
+        line(u: u) { p, pt in
+            for cx: CGFloat in [34, 66] {
+                p.move(to: pt(cx - 9, y))
+                p.addQuadCurve(to: pt(cx + 9, y), control: pt(cx, bend))
+            }
+        }
+    }
+
+    private func smile(u: CGFloat, half: CGFloat = 7) -> some View {
+        line(u: u, width: 3) { p, pt in
+            p.move(to: pt(50 - half, 63))
+            p.addQuadCurve(to: pt(50 + half, 63), control: pt(50, 70))
+        }
+    }
+
+    private func dot(x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, color: Color, u: CGFloat) -> some View {
+        Ellipse().fill(color)
+            .frame(width: w * u, height: h * u)
+            .position(x: x * u, y: y * u)
+    }
+
+    @ViewBuilder
+    private func face(_ reaction: MascotReaction, u: CGFloat) -> some View {
+        switch reaction {
+        case .done:
+            curvedEyes(u: u, y: 55, bend: 38)
+            smile(u: u)
+        case .recovered:
+            curvedEyes(u: u, y: 49, bend: 60)
+            smile(u: u)
+        case .prayer:
+            curvedEyes(u: u, y: 49, bend: 58)
+            smile(u: u, half: 6)
+        case .waiting:
+            pill(cx: 35, h: 26, u: u)
+            pill(cx: 65, h: 26, u: u)
+            dot(x: 50, y: 67, w: 6, h: 6, color: eyeColor, u: u)
+        case .passed:
+            let gold = Color(red: 1.00, green: 0.85, blue: 0.40)
+            let stars = SketchShape { p, pt in
+                for cx: CGFloat in [34, 66] {
+                    p.addLines([pt(cx, 38), pt(cx + 4, 47), pt(cx + 13, 51), pt(cx + 4, 55),
+                                pt(cx, 64), pt(cx - 4, 55), pt(cx - 13, 51), pt(cx - 4, 47)])
+                    p.closeSubpath()
+                }
+            }
+            fillLayer(stars, gold, u: u).blur(radius: 2 * u)
+            fillLayer(stars, gold, u: u)
+            fillLayer(SketchShape { p, pt in
+                p.move(to: pt(42, 64))
+                p.addQuadCurve(to: pt(58, 64), control: pt(50, 76))
+                p.closeSubpath()
+            }, eyeColor, u: u)
+        case .failed:
+            line(u: u) { p, pt in
+                for x: CGFloat in [28, 59] {
+                    p.move(to: pt(x, 43)); p.addLine(to: pt(x + 13, 56))
+                    p.move(to: pt(x + 13, 43)); p.addLine(to: pt(x, 56))
+                }
+            }
+            line(u: u, width: 3) { p, pt in
+                p.move(to: pt(42, 66))
+                p.addQuadCurve(to: pt(50, 65), control: pt(46, 61))
+                p.addQuadCurve(to: pt(58, 65), control: pt(54, 69))
+            }
+        case .down:
+            ForEach([35, 65], id: \.self) { (x: Int) in
+                Circle().stroke(eyeColor, lineWidth: 3.5 * u)
+                    .frame(width: 20 * u, height: 20 * u)
+                    .position(x: CGFloat(x) * u, y: 49 * u)
+                dot(x: CGFloat(x), y: 49, w: 6.4, h: 6.4, color: .white, u: u)
+            }
+            dot(x: 50, y: 66, w: 11, h: 8, color: eyeColor, u: u)
+        }
+    }
+
+    /// Cap worn on the prayer card.
+    private func peci(u: CGFloat) -> some View {
+        let cap = SketchShape { p, pt in
+            p.move(to: pt(26, 18))
+            p.addCurve(to: pt(74, 18), control1: pt(28, -6), control2: pt(72, -6))
+            p.addQuadCurve(to: pt(26, 18), control: pt(50, 12))
+            p.closeSubpath()
+        }
+        let band = SketchShape { p, pt in
+            p.move(to: pt(29, 12))
+            p.addQuadCurve(to: pt(71, 12), control: pt(50, 6))
+        }
+        return ZStack {
+            fillLayer(cap, Color(red: 0.04, green: 0.08, blue: 0.07), u: u)
+            strokeLayer(cap, eyeColor, width: 1.6 * u, u: u)
+            band.stroke(eyeColor, style: StrokeStyle(lineWidth: 0.9 * u, dash: [2 * u, 2.5 * u]))
+                .frame(width: 100 * u, height: 100 * u)
+                .position(x: 50 * u, y: 50 * u)
         }
     }
 }

@@ -26,7 +26,7 @@ A macOS notch app that shows your **Claude usage limits** (5-hour session and we
 - **Status:** shows the monitors on an [Uptime Kuma](https://github.com/louislam/uptime-kuma) status page (address set in Settings) and shows a toast when a service goes down or recovers. For a Kuma bound to a server's `localhost`, enter an SSH destination and NotchPeek keeps the tunnel open while it runs (key-based login only).
 - **Series & anime:** follow shows in Settings (data from TVMaze and AniList, no API key) and today's episodes appear on the Agenda timeline, marked *upcoming* or *ready* by air time.
 - **Settings window** (gear icon in the expanded notch, or menu bar › Settings…), in six tabs: *General* (language, launch at login, Calendar/Reminders access status), *Alerts* (Claude Code options, per-event sounds, test toasts), *Series*, *Workflow*, *Status* and *Prayer*.
-- **Nano**, a small 3D-style robot mascot whose eyes and glow follow the app state (online, loading, cache/high usage, offline).
+- **Nano**, a small 3D-style robot mascot whose eyes and glow follow the app state (online, loading, cache/high usage, offline). Every notification card shows Nano with its own reaction (done, needs permission, workflow passed or failed, service down or recovered, prayer time); it moves for a few seconds, then holds still. On the collapsed notch Nano stays still to keep idle CPU low.
 - **Power icon** (top right when expanded) hides the notch. Bring it back from the menu bar icon or by reopening the app.
 - Works on Macs without a notch (uses a virtual 190 pt notch at top centre).
 
@@ -140,6 +140,7 @@ Sources/NotchPeek/
   NotchNotices.swift                   generic toast content (prayer time, workflow finished/failed)
   Models.swift                         quota data models
   Mascot.swift                         the "Nano" robot
+  AlertStage.swift                     notification card backdrop, mascot reactions and motion
   L10n.swift                           English / Indonesian UI strings
   SettingsStore.swift                  persisted settings (tab switches, repos, followed shows)
   SettingsView.swift                   Settings window, six tabs

@@ -26,7 +26,7 @@ Notch macOS yang menampilkan **quota Claude** (sesi 5 jam dan mingguan), **meeti
 - **Status:** menampilkan monitor di status page [Uptime Kuma](https://github.com/louislam/uptime-kuma) (alamatnya diisi di Pengaturan) dan menampilkan toast saat layanan down atau pulih. Untuk Kuma yang hanya terbuka di `localhost` server, isi tujuan SSH dan NotchPeek menjaga tunnel tetap terbuka selama berjalan (hanya login dengan key).
 - **Series & anime:** ikuti judul di Pengaturan (data dari TVMaze dan AniList, tanpa API key), lalu episode yang tayang hari ini muncul di timeline Agenda, ditandai *akan tayang* atau *siap ditonton* sesuai jam tayang.
 - **Jendela Pengaturan** (ikon gear di notch expanded, atau menu bar › Pengaturan…), terdiri dari enam tab: *Umum* (bahasa, buka saat login, status izin Kalender/Pengingat), *Notifikasi* (opsi Claude Code, suara per kejadian, uji toast), *Series*, *Workflow*, *Status*, dan *Salat*.
-- Maskot **Nano**, robot bergaya 3D yang mata dan cahayanya mengikuti status (online, memuat, cache/pemakaian tinggi, offline).
+- Maskot **Nano**, robot bergaya 3D yang mata dan cahayanya mengikuti status (online, memuat, cache/pemakaian tinggi, offline). Setiap kartu notifikasi menampilkan Nano dengan reaksinya sendiri (selesai, butuh izin, workflow lulus atau gagal, layanan down atau pulih, waktu salat); bergerak beberapa detik lalu diam. Di notch collapsed Nano diam supaya CPU saat idle tetap rendah.
 - **Ikon power** (kanan atas saat expanded) menyembunyikan notch. Nyalakan lagi lewat ikon menu bar atau buka ulang app.
 - Mac tanpa notch memakai notch virtual selebar 190 pt di tengah atas layar.
 

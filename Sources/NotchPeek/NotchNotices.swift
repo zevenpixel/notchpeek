@@ -37,32 +37,24 @@ struct NoticeInfo: Equatable {
         }
     }
 
-    var icon: String {
+    var reaction: MascotReaction {
         switch style {
-        case .prayer:          return "moon.stars.fill"
-        case .workflowSuccess: return "checkmark"
-        case .serviceUp:       return "arrow.up"
-        case .serviceDown:     return "arrow.down"
-        case .workflowFailed:  return "xmark"
+        case .prayer:          return .prayer
+        case .workflowSuccess: return .passed
+        case .workflowFailed:  return .failed
+        case .serviceDown:     return .down
+        case .serviceUp:       return .recovered
         }
     }
 
-    /// Large faint symbol behind the card; nil for prayer, which has its own star pattern.
-    var watermark: String? {
+    /// Small heading above the title: the status plus the big figure.
+    var kicker: String {
         switch style {
-        case .prayer:          return nil
-        case .workflowSuccess: return "checkmark.seal.fill"
-        case .serviceUp, .serviceDown: return "waveform.path.ecg"
-        case .workflowFailed:  return "exclamationmark.octagon.fill"
-        }
-    }
-
-    var detailIcon: String {
-        switch style {
-        case .prayer:          return "clock"
-        case .workflowSuccess: return "arrow.triangle.branch"
-        case .serviceUp, .serviceDown: return "waveform.path.ecg"
-        case .workflowFailed:  return "exclamationmark.triangle.fill"
+        case .prayer:          return L10n.t("Waktu salat", "Prayer time") + " · " + value
+        case .workflowSuccess: return L10n.t("Lulus", "Passed") + " · " + value
+        case .workflowFailed:  return L10n.t("Gagal", "Failed") + " · " + value
+        case .serviceDown:     return "Down · \(valueCaption) \(value)"
+        case .serviceUp:       return L10n.t("Pulih", "Recovered") + " · \(valueCaption) \(value)"
         }
     }
 
@@ -109,7 +101,7 @@ struct NoticeInfo: Equatable {
     }
 }
 
-/// Notification card below the notch for a `NoticeInfo`. Same frame as `ClaudeToastView`, with a countdown bar along the bottom edge.
+/// Notification card below the notch for a `NoticeInfo`. Same layout as `ClaudeToastView`, with a countdown bar along the bottom edge.
 struct NoticeToastView: View {
     let notice: NoticeInfo
     /// The running auto-dismiss countdown; nil while it is paused (notch open, or pointer over the toast).
@@ -122,125 +114,29 @@ struct NoticeToastView: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: notchHeight)
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    icon(color)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(notice.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                        Text(notice.subtitle)
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(notice.value)
-                            .font(.system(size: 21, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(color)
-                        Text(notice.valueCaption.uppercased())
-                            .font(.system(size: 8, weight: .heavy))
-                            .tracking(0.6)
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                AlertHeading(kicker: notice.kicker, color: color, title: notice.title)
+                Text(subtitle)
+                    .alertSubtitle()
+                Text(notice.detail)
+                    .alertDetail()
+                    .lineLimit(1)
+                    .padding(.top, 8)
+                Spacer(minLength: 6)
+                Button(action: onClose) {
+                    Text(L10n.t("Tutup", "Dismiss")).alertButton(color)
                 }
-
-                HStack(spacing: 6) {
-                    Image(systemName: notice.detailIcon)
-                        .font(.system(size: 9))
-                        .foregroundStyle(color)
-                    Text(notice.detail).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.8))
-                .padding(.vertical, 5)
-
-                HStack(spacing: 8) {
-                    Button(action: onClose) {
-                        Text(L10n.t("Tutup", "Dismiss"))
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.black.opacity(0.85))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(color))
-                    }
-                    .buttonStyle(.plain)
-
-                    Spacer(minLength: 0)
-                    countdownLabel
-                }
+                .buttonStyle(.plain)
             }
-            .padding(12)
-            .background(background(color))
-            .overlay(alignment: .bottom) { countdownBar(color) }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(color.opacity(notice.style == .prayer ? 0.55 : 0.35), lineWidth: 1)
-            )
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 12)
+            .alertContent()
         }
+        .background(AlertBackdrop(reaction: notice.reaction, color: color, notchHeight: notchHeight))
+        .overlay(alignment: .bottom) { countdownBar(color) }
     }
 
-    // MARK: Pieces
-
-    /// Workflow: a faint watermark. Prayer: emerald with an eight-point star pattern that fades out to the left.
-    @ViewBuilder
-    private func background(_ color: Color) -> some View {
-        if let watermark = notice.watermark {
-            ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [color.opacity(0.16), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
-                Image(systemName: watermark)
-                    .font(.system(size: 64))
-                    .foregroundStyle(color.opacity(0.05))
-                    .offset(x: 10, y: -6)
-            }
-        } else {
-            PrayerBackground(patternOpacity: 0.22)
-        }
-    }
-
-    /// Icon box (a mihrab arch for prayer) with a soft ring that pulses outward about once every two seconds.
-    private func icon(_ color: Color) -> some View {
-        let prayer = notice.style == .prayer
-        let shape = prayer ? AnyShape(MihrabArch()) : AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        return TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
-            let phase = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) / 2
-            ZStack {
-                shape
-                    .stroke(color.opacity((1 - phase) * 0.5), lineWidth: 1.5)
-                    .scaleEffect(1 + 0.45 * phase)
-                shape
-                    .fill(LinearGradient(colors: [color.opacity(prayer ? 0.14 : 0.34), color.opacity(0.14)], startPoint: .top, endPoint: .bottom))
-                if prayer {
-                    shape.stroke(color, lineWidth: 1.2)
-                }
-                Image(systemName: notice.icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(color)
-                    .offset(y: prayer ? 3 : 0)   // sits below the arch's point
-            }
-            .frame(width: 34, height: prayer ? 38 : 34)
-        }
-    }
-
-    /// "Closing in 6 s", or "Paused" while the countdown is held.
-    private var countdownLabel: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-            HStack(spacing: 4) {
-                Image(systemName: timer == nil ? "pause.fill" : "timer").font(.system(size: 8))
-                if let timer {
-                    let left = max(0, Int(ceil(timer.end.timeIntervalSince(ctx.date))))
-                    Text(L10n.t("Menutup dalam \(left) dtk", "Closing in \(left)s"))
-                } else {
-                    Text(L10n.t("Ditahan", "Paused"))
-                }
-            }
-            .font(.system(size: 9, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.5))
-        }
+    /// The prayer card's time zone moves next to the city.
+    private var subtitle: String {
+        notice.style == .prayer && !notice.valueCaption.isEmpty ? "\(notice.subtitle) · \(notice.valueCaption)" : notice.subtitle
     }
 
     /// A bar along the bottom edge that shrinks to nothing when the toast closes; full while paused.
@@ -252,7 +148,7 @@ struct NoticeToastView: View {
             }()
             GeometryReader { g in
                 Rectangle()
-                    .fill(LinearGradient(colors: [color.opacity(0.55), color], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [color.opacity(0), color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: g.size.width * progress)
                     .opacity(timer == nil ? 0.35 : 1)
             }
@@ -283,7 +179,7 @@ struct PrayerBackground: View {
 }
 
 /// Pointed arch like a mosque's prayer niche.
-private struct MihrabArch: Shape {
+struct MihrabArch: Shape {
     func path(in rect: CGRect) -> Path {
         func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
             CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
@@ -300,7 +196,7 @@ private struct MihrabArch: Shape {
 }
 
 /// Eight-point stars tiled over the whole rect, joined to each other at their horizontal and vertical points.
-private struct EightPointStars: Shape {
+struct EightPointStars: Shape {
     func path(in rect: CGRect) -> Path {
         let tile: CGFloat = 32, outer: CGFloat = 14, inner: CGFloat = 8
         var path = Path()
