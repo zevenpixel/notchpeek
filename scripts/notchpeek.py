@@ -157,6 +157,22 @@ def last_assistant_text(transcript):
     return ""
 
 
+def newest_window(old, new):
+    """Pick between the saved quota window and the one a session reports.
+
+    Every Claude Code session writes the same file, and an idle one still holds the numbers from its
+    last request. A later reset time wins; within one window usage only goes up.
+    """
+    if not (old and new):
+        return new or old
+    try:
+        a = (float(old["resets_at"]), float(old["used_percentage"]))
+        b = (float(new["resets_at"]), float(new["used_percentage"]))
+    except (KeyError, TypeError, ValueError):
+        return new
+    return new if b >= a else old
+
+
 def save_usage(d):
     """Save `rate_limits` from the status line JSON to ~/.claude/notchpeek-usage.json."""
     rl = d.get("rate_limits") if isinstance(d, dict) else None
@@ -170,9 +186,12 @@ def save_usage(d):
             old = json.load(f)
     except Exception:
         old = {}
-    out = {"updated": time.time(),
-           "five_hour": fh or old.get("five_hour"),
-           "seven_day": sd or old.get("seven_day")}
+    five = newest_window(old.get("five_hour"), fh)
+    week = newest_window(old.get("seven_day"), sd)
+    # A session that only has older numbers must not make the saved ones look fresh.
+    if (fh and five != fh) or (sd and week != sd):
+        return
+    out = {"updated": time.time(), "five_hour": five, "seven_day": week}
     tmp = p + ".tmp"
     with open(tmp, "w") as f:
         json.dump(out, f)
