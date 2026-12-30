@@ -132,6 +132,7 @@ struct CompactBar: View {
     let percent: Double?
     let loading: Bool
     let tint: [Color]
+    var trackWidth: CGFloat = 44
 
     var body: some View {
         HStack(spacing: 5) {
@@ -141,7 +142,7 @@ struct CompactBar: View {
                 .foregroundStyle(.white.opacity(0.9))
                 .frame(width: 16, alignment: .trailing)
             track
-                .frame(width: 44, height: 6)
+                .frame(width: trackWidth, height: 6)
         }
     }
 
@@ -1171,10 +1172,18 @@ struct NotchView: View {
     }
 
     private var collapsedRight: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 5) {
+            if activity.silentMode {
+                Image(systemName: "bell.slash.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.orange)
+                    .frame(width: 10)
+            }
+            // The side has 74 pt: the bar gives up 15 pt to make room for the silent icon.
             CompactBar(percent: store.remote?.fiveHour?.percent,
                        loading: link == .connecting,
-                       tint: Palette.session)
+                       tint: Palette.session,
+                       trackWidth: activity.silentMode ? 29 : 44)
         }
     }
 
@@ -1237,6 +1246,7 @@ struct NotchView: View {
             Spacer(minLength: geometry.notchWidth)
             HStack(spacing: 8) {
                 statusChip
+                silentButton
                 // The menu bar icon can be hidden (Bartender, or pushed behind the notch), so Settings is reachable from here too.
                 // A plain window, not a menu: a menu popped up from this non-activating panel doesn't respond.
                 Button(action: onOpenSettings) {
@@ -1250,6 +1260,21 @@ struct NotchView: View {
             }
         }
         .padding(.horizontal, 24)
+    }
+
+    private var silentButton: some View {
+        let on = activity.silentMode
+        return Button { activity.silentMode.toggle() } label: {
+            Image(systemName: on ? "bell.slash.fill" : "bell.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(on ? Color.orange : Color.white.opacity(0.6))
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(Color.orange.opacity(on ? 0.2 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(on ? L10n.t("Matikan mode senyap", "Turn silent mode off")
+                 : L10n.t("Mode senyap: tanpa notifikasi dan suara", "Silent mode: no notifications or sounds"))
     }
 
     private var statusChip: some View {

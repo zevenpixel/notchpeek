@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = UsageStore()
     private let calendar = CalendarStore()
     private let reminders = ReminderStore()
@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: NotchWindowController?
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
+    private var silentItem: NSMenuItem?
     private var alerts: AlertSoundScheduler?
     private let settings = SettingsStore()
     private lazy var prayer = PrayerStore(settings: settings)
@@ -100,6 +101,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reminderAccess.target = self
         menu.addItem(reminderAccess)
 
+        let silent = NSMenuItem(title: L10n.t("Mode senyap", "Silent mode"), action: #selector(toggleSilent), keyEquivalent: "")
+        silent.target = self
+        silent.state = activity.silentMode ? .on : .off
+        menu.addItem(silent)
+        silentItem = silent
+        menu.delegate = self   // the mode can also change from the notch or Settings
+
         let claudeItem = NSMenuItem(title: L10n.t("Notifikasi Claude Code", "Claude Code Notifications"), action: nil, keyEquivalent: "")
         let claudeMenu = NSMenu()
         let options: [(String, Int, Bool)] = [
@@ -168,6 +176,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         L10n.setting = lang
         statusItem?.menu = buildMenu()
         store.objectWillChange.send()   // makes the notch view redraw in the new language
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        silentItem?.state = activity.silentMode ? .on : .off
+    }
+
+    @objc private func toggleSilent() {
+        activity.silentMode.toggle()
     }
 
     @objc private func toggleClaudeOption(_ sender: NSMenuItem) {

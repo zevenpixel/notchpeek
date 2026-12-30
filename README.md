@@ -90,6 +90,8 @@ Claude Code can run small commands ("hooks") when a prompt starts, a tool finish
 
 ## Sounds
 
+**Silent mode** (bell button in the expanded notch, Settings › *Alerts*, or the menu bar) turns off all notification cards and sounds. Anything that arrives while it is on is not shown later; the status labels on the collapsed notch stay.
+
 Settings › *Alerts* (or menu bar icon › *Sounds*) has one entry per event, each with an on/off switch and a choice of 14 macOS system sounds (picking one plays a preview):
 
 - *Task Claude selesai*: played with the "done" toast.

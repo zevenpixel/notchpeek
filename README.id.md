@@ -90,6 +90,8 @@ Claude Code bisa menjalankan perintah kecil ("hook") saat prompt dimulai, tool s
 
 ## Suara
 
+**Mode senyap** (tombol lonceng di notch expanded, Pengaturan › *Notifikasi*, atau menu bar) mematikan semua kartu notifikasi dan suara. Yang masuk selama mode ini aktif tidak ditampilkan belakangan; label status di notch collapsed tetap tampil.
+
 Pengaturan › *Notifikasi* (atau ikon menu bar › *Suara*) punya satu entri per kejadian, masing-masing dengan saklar dan pilihan 14 suara sistem macOS (memilih satu langsung memutar pratinjaunya):
 
 - *Task Claude selesai*: diputar bersama toast "selesai".

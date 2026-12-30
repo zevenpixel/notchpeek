@@ -117,6 +117,13 @@ struct SettingsView: View {
 
     private var notificationsTab: some View {
         Form {
+            Section {
+                Toggle(L10n.t("Mode senyap", "Silent mode"), isOn: Binding(
+                    get: { activity.silentMode }, set: { activity.silentMode = $0 }))
+            } footer: {
+                Text(L10n.t("Semua kartu notifikasi dan suara dimatikan. Yang masuk selama senyap tidak ditampilkan belakangan.",
+                            "No notification cards or sounds. Anything that arrives while silent is not shown later."))
+            }
             Section(L10n.t("Claude Code", "Claude Code")) {
                 Toggle(L10n.t("Tampilkan notifikasi", "Show notifications"), isOn: Binding(
                     get: { activity.notificationsEnabled }, set: { activity.notificationsEnabled = $0 }))

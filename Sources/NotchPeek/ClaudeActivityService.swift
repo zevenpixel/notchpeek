@@ -115,6 +115,11 @@ final class ClaudeActivityStore: ObservableObject {
         get { Self.flag("claudeNotify") }
         set { setFlag("claudeNotify", newValue); if !newValue { clearAll() } }
     }
+    /// Off by default. Cards and sounds that arrive while on are dropped, not queued; status chips stay.
+    var silentMode: Bool {
+        get { UserDefaults.standard.bool(forKey: SoundCenter.silentKey) }
+        set { setFlag(SoundCenter.silentKey, newValue); if newValue { clearToasts() } }
+    }
     var onlyLongTasks: Bool {
         get { Self.flag("claudeOnlyLong") }
         set { setFlag("claudeOnlyLong", newValue) }
@@ -262,6 +267,7 @@ final class ClaudeActivityStore: ObservableObject {
     }
 
     private func enqueue(_ t: ClaudeToast) {
+        guard !silentMode else { return }
         pending.removeAll { $0.session.id == t.session.id }
         pending.append(t)
         showNext()
@@ -321,11 +327,15 @@ final class ClaudeActivityStore: ObservableObject {
         }
     }
 
-    private func clearAll() {
+    private func clearToasts() {
         pending.removeAll()
         cancelDismiss()
-        flashTask?.cancel()
         toast = nil
+    }
+
+    private func clearAll() {
+        clearToasts()
+        flashTask?.cancel()
         doneFlash = nil
     }
 

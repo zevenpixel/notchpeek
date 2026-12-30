@@ -60,9 +60,12 @@ final class SoundCenter {
         UserDefaults.standard.set(name, forKey: "sound.\(kind.rawValue).name")
     }
 
-    /// `preview` plays even when this kind is turned off (used when picking a sound in the menu).
+    /// Silent mode: no sounds and no notification cards. Toggled through `ClaudeActivityStore.silentMode`.
+    nonisolated static let silentKey = "silentMode"
+
+    /// `preview` plays even when this kind is turned off or in silent mode (used when picking a sound in the menu).
     func play(_ kind: Kind, preview: Bool = false) {
-        guard preview || isEnabled(kind) else { return }
+        guard preview || (isEnabled(kind) && !UserDefaults.standard.bool(forKey: Self.silentKey)) else { return }
         current?.stop()
         current = NSSound(named: NSSound.Name(soundName(kind)))
         current?.play()
