@@ -1277,15 +1277,12 @@ struct NotchView: View {
                  : L10n.t("Mode senyap: tanpa notifikasi dan suara", "Silent mode: no notifications or sounds"))
     }
 
+    // Dot only: right of a physical notch there is no room for the status word next to the bell and gear.
     private var statusChip: some View {
-        HStack(spacing: 4) {
-            Circle().fill(link.color).frame(width: 5, height: 5)
-            Text(link.text).font(.system(size: 9, weight: .semibold))
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2.5)
-        .background(Capsule().fill(link.color.opacity(0.16)))
-        .foregroundStyle(link.color)
+        Circle().fill(link.color).frame(width: 6, height: 6)
+            .frame(width: 18, height: 18)
+            .background(Circle().fill(link.color.opacity(0.16)))
+            .help(link.text)
     }
 
     private var footer: some View {
